@@ -4,17 +4,20 @@ import {
   type ExpenseFinding,
   formatMoney,
 } from '@finance/shared';
-import { ArrowLeft, CircleCheck, CircleX, Flag, Pencil } from 'lucide-react';
+import { ArrowRight, CircleCheck, CircleX, Flag, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useExpense } from '../api/expenses';
 import { useCurrentUser } from '../auth/auth-context';
 import { ApprovalTimeline } from '../components/ApprovalTimeline';
 import { Aurora } from '../components/Aurora';
+import { BackLink, DetailList, DetailSkeleton } from '../components/detail-page';
 import { CategoryIcon, ExpenseStatusBadge } from '../components/expense-ui';
 import { ErrorState } from '../components/feedback';
+import { PaymentCard } from '../components/finance-ui';
 import { SidePanel } from '../components/SidePanel';
 import { formatDate, formatDateTime } from '../lib/format';
+import { FINANCE_ROLES } from '../layout/nav-items';
 import { DecisionPanel } from './DecisionPanel';
 import { ExpenseDocuments } from './ExpenseDocuments';
 import { ExpenseForm } from './ExpenseForm';
@@ -29,27 +32,16 @@ export function ExpensePage() {
 
   return (
     <div className="space-y-6">
-      <Link
+      <BackLink
         to={fromApprovals ? '/approvals' : '/expenses'}
-        className="group inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-ink-600 hover:text-peacock-700"
-      >
-        <ArrowLeft
-          aria-hidden
-          size={16}
-          className="transition-transform group-hover:-translate-x-1"
-        />
-        {fromApprovals ? 'All approvals' : 'All expenses'}
-      </Link>
+        label={fromApprovals ? 'All approvals' : 'All expenses'}
+      />
       {expense.isError ? (
         <div className="card">
           <ErrorState error={expense.error} onRetry={() => void expense.refetch()} />
         </div>
       ) : !expense.data ? (
-        <div role="status" className="space-y-6">
-          <span className="sr-only">Loading…</span>
-          <div className="skeleton h-48 rounded-3xl" />
-          <div className="skeleton h-72 rounded-2xl" />
-        </div>
+        <DetailSkeleton />
       ) : (
         <ExpenseView
           key={id}
@@ -63,21 +55,22 @@ export function ExpensePage() {
 }
 
 function ExpenseView({ expense, onDecided }: { expense: ExpenseDetail; onDecided: () => void }) {
-  const isOwner = useCurrentUser().id === expense.submitter.id;
+  const viewer = useCurrentUser();
+  const isOwner = viewer.id === expense.submitter.id;
   const canEdit = isOwner && EDITABLE_STATUSES.includes(expense.status);
   const [editing, setEditing] = useState(false);
-  const details = [
+  const details: [string, string][] = [
     ['Date', formatDate(expense.expenseDate)],
     ['Category', expense.category.name],
     ['Invoice or bill number', expense.invoiceNumber ?? 'Not given'],
     ['Submitted by', expense.submitter.fullName],
-    ...(expense.submittedAt
-      ? [
-          ['Submitted', formatDateTime(expense.submittedAt)],
-          ['Department', expense.department?.name ?? 'Not set'],
-        ]
-      : []),
   ];
+  if (expense.submittedAt) {
+    details.push(
+      ['Submitted', formatDateTime(expense.submittedAt)],
+      ['Department', expense.department?.name ?? 'Not set'],
+    );
+  }
 
   return (
     <>
@@ -89,7 +82,7 @@ function ExpenseView({ expense, onDecided }: { expense: ExpenseDetail; onDecided
             <p className="text-sm font-medium text-peacock-200">{expense.number}</p>
             <h1 className="text-xl font-bold break-words sm:text-2xl">{expense.merchant}</h1>
           </div>
-          <ExpenseStatusBadge status={expense.status} />
+          <ExpenseStatusBadge status={expense.status} paymentStatus={expense.payment?.status} />
         </div>
         <p className="mt-6 text-4xl font-bold tracking-tight tabular-nums sm:text-5xl">
           {formatMoney(expense.amount)}
@@ -117,18 +110,30 @@ function ExpenseView({ expense, onDecided }: { expense: ExpenseDetail; onDecided
                 {expense.submissionNote}
               </p>
             )}
-            <dl className="mt-5 grid gap-4 border-t border-ink-100 pt-5 text-sm sm:grid-cols-2">
-              {details.map(([label, value]) => (
-                <div key={label}>
-                  <dt className="text-ink-600">{label}</dt>
-                  <dd className="mt-0.5 font-semibold break-words">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <DetailList items={details} />
           </section>
           <ExpenseDocuments expense={expense} canEdit={canEdit} />
         </div>
         <div className="space-y-6 lg:sticky lg:top-6">
+          {expense.payment && (
+            <PaymentCard
+              title={isOwner ? 'Your reimbursement' : 'Reimbursement'}
+              payment={expense.payment}
+            >
+              {FINANCE_ROLES.includes(viewer.role) && (
+                <NextLink
+                  to={`/payments?status=${expense.payment.status}&search=${expense.payment.number}`}
+                  label="Go to the payment"
+                />
+              )}
+              {expense.matchedInvoice && (
+                <NextLink
+                  to={`/invoices/${expense.matchedInvoice.id}`}
+                  label={`Also settles ${expense.matchedInvoice.number}`}
+                />
+              )}
+            </PaymentCard>
+          )}
           <Checks expense={expense} canEdit={canEdit} />
           {expense.decisionStepId && (
             <DecisionPanel
@@ -155,6 +160,22 @@ function ExpenseView({ expense, onDecided }: { expense: ExpenseDetail; onDecided
         />
       </SidePanel>
     </>
+  );
+}
+
+function NextLink({ to, label }: { to: string; label: string }) {
+  return (
+    <Link
+      to={to}
+      className="group mt-2 flex min-h-11 items-center justify-between gap-3 text-sm font-semibold text-peacock-700"
+    >
+      {label}
+      <ArrowRight
+        aria-hidden
+        size={16}
+        className="transition-transform group-hover:translate-x-1"
+      />
+    </Link>
   );
 }
 

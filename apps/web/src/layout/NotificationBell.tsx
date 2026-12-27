@@ -1,5 +1,6 @@
 import type { Notification, NotificationType } from '@finance/shared';
 import {
+  BadgeIndianRupee,
   Bell,
   BellRing,
   CircleCheckBig,
@@ -20,6 +21,7 @@ const LOOKS: Record<NotificationType, { icon: LucideIcon; style: string }> = {
   APPROVAL_NEEDED: { icon: ClipboardCheck, style: 'bg-plum-50 text-plum-700' },
   INFO_REQUESTED: { icon: MessageCircleQuestionMark, style: 'bg-marigold-50 text-marigold-700' },
   EXPENSE_APPROVED: { icon: CircleCheckBig, style: 'bg-peacock-50 text-peacock-800' },
+  EXPENSE_PAID: { icon: BadgeIndianRupee, style: 'bg-marigold-50 text-marigold-700' },
   EXPENSE_REJECTED: { icon: CircleX, style: 'bg-coral-50 text-coral-700' },
 };
 
@@ -62,7 +64,7 @@ export function NotificationBell() {
           <EmptyState
             icon={BellRing}
             title="Nothing new"
-            text="You will hear about approvals and decisions here."
+            text="You will hear about approvals, decisions and payments here."
           />
         ) : (
           <>

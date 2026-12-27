@@ -9,7 +9,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { RequireRole } from './auth/RequireRole';
 import { AppLayout } from './layout/AppLayout';
-import { DIRECTORY_ROLES, REVIEWER_ROLES } from './layout/nav-items';
+import { DIRECTORY_ROLES, FINANCE_ROLES, REVIEWER_ROLES } from './layout/nav-items';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -44,6 +44,12 @@ const router = createBrowserRouter([
         lazy: async () => ({ Component: (await import('./pages/ExpensePage')).ExpensePage }),
       },
       {
+        path: 'reimbursements',
+        lazy: async () => ({
+          Component: (await import('./pages/ReimbursementsPage')).ReimbursementsPage,
+        }),
+      },
+      {
         path: 'policies',
         lazy: async () => ({ Component: (await import('./pages/PoliciesPage')).PoliciesPage }),
       },
@@ -59,6 +65,27 @@ const router = createBrowserRouter([
             lazy: async () => ({
               Component: (await import('./pages/ApprovalsPage')).ApprovalsPage,
             }),
+          },
+        ],
+      },
+      {
+        element: <RequireRole roles={FINANCE_ROLES} />,
+        children: [
+          {
+            path: 'invoices',
+            lazy: async () => ({ Component: (await import('./pages/InvoicesPage')).InvoicesPage }),
+          },
+          {
+            path: 'invoices/:id',
+            lazy: async () => ({ Component: (await import('./pages/InvoicePage')).InvoicePage }),
+          },
+          {
+            path: 'payments',
+            lazy: async () => ({ Component: (await import('./pages/PaymentsPage')).PaymentsPage }),
+          },
+          {
+            path: 'vendors',
+            lazy: async () => ({ Component: (await import('./pages/VendorsPage')).VendorsPage }),
           },
         ],
       },

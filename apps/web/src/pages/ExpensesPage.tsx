@@ -23,11 +23,13 @@ export function ExpensesPage() {
   // Other people's drafts are private, so that filter would always be empty.
   const statuses = EXPENSE_STATUSES.filter((value) => scope === 'mine' || value !== 'DRAFT');
   const status = statuses.find((value) => value === params.get('status'));
+  const paid = params.get('status') === 'PAID';
   const categories = useCategories();
   const expenses = useExpenses({
     scope,
     search: params.get('search') ?? undefined,
     status,
+    paymentStatus: paid ? 'PAID' : undefined,
     categoryId: params.get('category') ?? undefined,
     page,
     pageSize: PAGE_SIZE,
@@ -85,7 +87,7 @@ export function ExpensesPage() {
           <select
             aria-label="Filter by status"
             className="field mt-0!"
-            value={status ?? ''}
+            value={paid ? 'PAID' : (status ?? '')}
             onChange={(event) => setFilter('status', event.target.value)}
           >
             <option value="">Any status</option>
@@ -94,6 +96,7 @@ export function ExpensesPage() {
                 {EXPENSE_STATUS_LABELS[value]}
               </option>
             ))}
+            <option value="PAID">Paid</option>
           </select>
         </div>
 
@@ -190,7 +193,7 @@ function ExpenseRow({ expense, showPerson }: { expense: ExpenseListItem; showPer
           <span className="font-bold tabular-nums sm:min-w-28 sm:text-right">
             {formatMoney(expense.amount)}
           </span>
-          <ExpenseStatusBadge status={expense.status} />
+          <ExpenseStatusBadge status={expense.status} paymentStatus={expense.paymentStatus} />
         </span>
       </Link>
     </li>

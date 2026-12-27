@@ -1,8 +1,12 @@
 import { formatMoney } from '@finance/shared';
 import {
   ArrowRight,
+  Banknote,
   Building2,
   ClipboardCheck,
+  FileText,
+  HandCoins,
+  type LucideIcon,
   ReceiptText,
   UserRoundCheck,
   UserRoundX,
@@ -12,6 +16,7 @@ import {
 import { Link } from 'react-router-dom';
 import { useWaitingCount } from '../api/approvals';
 import { useExpenseSummary } from '../api/expenses';
+import { useInvoiceSummary, usePaymentSummary, useReimbursementSummary } from '../api/finance';
 import { useDepartments, useEmployees, usePeopleSummary, useProfile } from '../api/people';
 import { useCurrentUser } from '../auth/auth-context';
 import { Aurora } from '../components/Aurora';
@@ -19,6 +24,7 @@ import { Avatar } from '../components/Avatar';
 import { BarList, DonutChart, StatCard } from '../components/charts';
 import { EmptyState, ErrorState } from '../components/feedback';
 import { RoleBadge } from '../components/RoleBadge';
+import { FINANCE_ROLES } from '../layout/nav-items';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -39,7 +45,7 @@ export function HomePage() {
           {greeting(now.getHours())}, {user.fullName.split(' ')[0]}
         </h1>
       </section>
-      {user.role !== 'EMPLOYEE' && <WaitingApprovals />}
+      {user.role !== 'EMPLOYEE' && <WaitingWork isFinance={FINANCE_ROLES.includes(user.role)} />}
       <ExpenseOverview />
       {(user.role === 'ADMIN' || user.role === 'FINANCE') && <OrganisationOverview />}
       {user.role === 'MANAGER' && <TeamOverview />}
@@ -48,25 +54,73 @@ export function HomePage() {
   );
 }
 
-function WaitingApprovals() {
-  const waiting = useWaitingCount(true);
-  if (waiting === 0) return null;
+function WaitingWork({ isFinance }: { isFinance: boolean }) {
+  const approvals = useWaitingCount(true);
+  const invoices = useInvoiceSummary(isFinance).data?.toReview ?? 0;
+  const payments = usePaymentSummary(isFinance).data?.waiting ?? 0;
+  const items = [
+    {
+      to: '/approvals',
+      icon: ClipboardCheck,
+      count: approvals,
+      title: approvals === 1 ? 'expense to approve' : 'expenses to approve',
+      text: 'Review the details and receipts',
+    },
+    {
+      to: '/invoices?stage=RECEIVED',
+      icon: FileText,
+      count: invoices,
+      title: invoices === 1 ? 'invoice to review' : 'invoices to review',
+      text: 'Compare them with the documents',
+    },
+    {
+      to: '/payments',
+      icon: Banknote,
+      count: payments,
+      title: payments === 1 ? 'payment to authorize' : 'payments to authorize',
+      text: 'Release the money',
+    },
+  ].filter((item) => item.count > 0);
+  if (items.length === 0) return null;
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:auto-cols-fr lg:grid-flow-col">
+      {items.map((item) => (
+        <WaitingLink key={item.to} {...item} />
+      ))}
+    </div>
+  );
+}
+
+function WaitingLink({
+  to,
+  icon: Icon,
+  count,
+  title,
+  text,
+}: {
+  to: string;
+  icon: LucideIcon;
+  count: number;
+  title: string;
+  text: string;
+}) {
   return (
     <Link
-      to="/approvals"
+      to={to}
       className="group flex items-center gap-4 rounded-2xl bg-linear-to-r from-marigold-400 to-[#ffd98a] p-5 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift sm:p-6"
     >
       <span
         aria-hidden
         className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-ink-950 text-marigold-400"
       >
-        <ClipboardCheck size={22} />
+        <Icon size={22} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-lg font-bold">
-          {waiting} {waiting === 1 ? 'expense needs' : 'expenses need'} your decision
+          {count} {title}
         </span>
-        <span className="block text-sm">Review the details and receipts</span>
+        <span className="block text-sm">{text}</span>
       </span>
       <ArrowRight
         aria-hidden
@@ -79,6 +133,7 @@ function WaitingApprovals() {
 
 function ExpenseOverview() {
   const summary = useExpenseSummary();
+  const toCome = Number(useReimbursementSummary().data?.toCome ?? 0);
 
   if (summary.isError) {
     return (
@@ -118,6 +173,15 @@ function ExpenseOverview() {
             >
               <span className="tabular-nums">{needsReply}</span>{' '}
               {needsReply === 1 ? 'needs' : 'need'} your reply
+            </Link>
+          )}
+          {toCome > 0 && (
+            <Link
+              to="/reimbursements"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-peacock-50 px-4 text-peacock-800 transition hover:-translate-y-0.5 hover:shadow-soft"
+            >
+              <HandCoins aria-hidden size={16} />
+              <span className="tabular-nums">{formatMoney(toCome.toFixed(2))}</span> to be paid back
             </Link>
           )}
         </div>
