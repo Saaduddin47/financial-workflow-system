@@ -26,19 +26,13 @@ import { type FormEvent, useState } from 'react';
 import { toast } from 'sonner';
 import { useCategories, usePolicies, useSaveCategory, useSavePolicy } from '../api/expenses';
 import { useCurrentUser } from '../auth/auth-context';
-import {
-  EmptyState,
-  ErrorState,
-  FormError,
-  PageHeader,
-  StatusBadge,
-  SubmitButton,
-} from '../components/feedback';
-import { SelectField, TextField } from '../components/Field';
+import { EmptyState, ErrorState, FormError, PageHeader, StatusBadge } from '../components/feedback';
+import { ActiveField, FormButtons, SelectField, TextField } from '../components/Field';
 import { ListSkeleton } from '../components/list-controls';
 import { SidePanel } from '../components/SidePanel';
 import { type FieldErrors, readForm, validate } from '../lib/form';
 import { ROLE_LABELS } from '../lib/labels';
+import { ApprovalRules } from './ApprovalRules';
 
 const TYPES: Record<PolicyRuleType, { label: string; icon: LucideIcon; tone: string }> = {
   MAX_AMOUNT: {
@@ -103,7 +97,7 @@ export function PoliciesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Policies"
-        description="The rules every expense is checked against."
+        description="How every expense is checked and who approves it."
         action={
           isAdmin && (
             <button type="button" className="btn-primary" onClick={() => show({ kind: 'rule' })}>
@@ -142,6 +136,7 @@ export function PoliciesPage() {
         </ul>
       )}
 
+      <ApprovalRules canEdit={isAdmin} />
       <Categories onEdit={isAdmin ? (item) => show({ kind: 'category', item }) : undefined} />
 
       <SidePanel
@@ -387,30 +382,5 @@ function CategoryForm({ category, onDone }: { category?: ExpenseCategory; onDone
       <FormError error={save.error} />
       <FormButtons pending={save.isPending} onCancel={onDone} />
     </form>
-  );
-}
-
-function ActiveField({ label, defaultChecked }: { label: string; defaultChecked: boolean }) {
-  return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-ink-200 p-4 text-sm font-semibold transition hover:border-peacock-400">
-      <input
-        type="checkbox"
-        name="isActive"
-        defaultChecked={defaultChecked}
-        className="size-5 accent-peacock-700"
-      />
-      {label}
-    </label>
-  );
-}
-
-function FormButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
-  return (
-    <div className="flex gap-3">
-      <SubmitButton pending={pending}>Save</SubmitButton>
-      <button type="button" className="btn-secondary" onClick={onCancel}>
-        Cancel
-      </button>
-    </div>
   );
 }
