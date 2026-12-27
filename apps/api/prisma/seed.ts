@@ -1,7 +1,7 @@
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { getEnv } from '../src/config/env.js';
-import { PrismaClient, type Role } from '../src/generated/prisma/client.js';
+import { type Prisma, PrismaClient, type Role } from '../src/generated/prisma/client.js';
 
 // Fictional people for local demos. This password must never be used on a real system.
 const DEMO_PASSWORD = 'Local-Demo-Only-1';
@@ -102,6 +102,38 @@ const users: DemoUser[] = [
   },
 ];
 
+const categories = [
+  'Travel',
+  'Meals',
+  'Accommodation',
+  'Office supplies',
+  'Software',
+  'Training',
+  'Other',
+];
+
+const rules: (Omit<Prisma.PolicyRuleCreateInput, 'category'> & { category?: string })[] = [
+  { name: 'Receipts', type: 'RECEIPT_REQUIRED', effect: 'BLOCK', amount: '500' },
+  { name: 'Late claims', type: 'MAX_AGE_DAYS', effect: 'FLAG', days: 60 },
+  { name: 'Meal limit', type: 'MAX_AMOUNT', effect: 'FLAG', amount: '3000', category: 'Meals' },
+  {
+    name: 'Monthly meals',
+    type: 'PERIOD_LIMIT',
+    effect: 'BLOCK',
+    amount: '15000',
+    period: 'MONTH',
+    category: 'Meals',
+  },
+  {
+    name: 'Employee travel',
+    type: 'MAX_AMOUNT',
+    effect: 'FLAG',
+    amount: '50000',
+    category: 'Travel',
+    role: 'EMPLOYEE',
+  },
+];
+
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: env.DATABASE_URL }),
 });
@@ -127,6 +159,18 @@ try {
       },
       update: {},
     });
+  }
+
+  for (const name of categories) {
+    await prisma.expenseCategory.upsert({ where: { name }, create: { name }, update: {} });
+  }
+  // Rules have no natural key, so they are only added to a database that has none.
+  if ((await prisma.policyRule.count()) === 0) {
+    for (const { category, ...rule } of rules) {
+      await prisma.policyRule.create({
+        data: { ...rule, ...(category ? { category: { connect: { name: category } } } : {}) },
+      });
+    }
   }
 
   console.log(`Demo data ready: ${departments.length} departments, ${users.length} users`);

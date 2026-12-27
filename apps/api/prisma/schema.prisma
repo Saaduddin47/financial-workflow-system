@@ -24,7 +24,8 @@ model Department {
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   updatedAt DateTime @updatedAt @db.Timestamptz(3)
 
-  members User[]
+  members  User[]
+  expenses Expense[]
 }
 
 model User {
@@ -47,6 +48,7 @@ model User {
   reports       User[]         @relation("ReportingLine")
   refreshTokens RefreshToken[]
   auditEntries  AuditLog[]
+  expenses      Expense[]
 
   @@index([departmentId])
   @@index([managerId])
@@ -66,6 +68,127 @@ model RefreshToken {
 
   @@index([userId])
   @@index([familyId])
+}
+
+enum ExpenseStatus {
+  DRAFT
+  SUBMITTED
+}
+
+enum PolicyRuleType {
+  MAX_AMOUNT
+  PERIOD_LIMIT
+  RECEIPT_REQUIRED
+  MAX_AGE_DAYS
+}
+
+/// BLOCK stops submission. FLAG lets it through with a warning for reviewers.
+enum PolicyEffect {
+  BLOCK
+  FLAG
+}
+
+enum PolicyPeriod {
+  MONTH
+  QUARTER
+  YEAR
+}
+
+model ExpenseCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  expenses Expense[]
+  rules    PolicyRule[]
+}
+
+/// A rule without a category or role applies to all of them.
+model PolicyRule {
+  id         String         @id @default(uuid()) @db.Uuid
+  name       String
+  type       PolicyRuleType
+  effect     PolicyEffect
+  categoryId String?        @db.Uuid
+  role       Role?
+  amount     Decimal?       @db.Decimal(14, 2)
+  period     PolicyPeriod?
+  days       Int?
+  isActive   Boolean        @default(true)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime       @updatedAt @db.Timestamptz(3)
+
+  category ExpenseCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([categoryId])
+}
+
+model Expense {
+  id            String        @id @default(uuid()) @db.Uuid
+  number        Int           @unique @default(autoincrement())
+  submitterId   String        @db.Uuid
+  /// The submitter's department at submission, so later moves do not rewrite history.
+  departmentId  String?       @db.Uuid
+  categoryId    String        @db.Uuid
+  merchant      String
+  invoiceNumber String?
+  /// Merchant and invoice number without case, spaces or punctuation, for finding duplicates.
+  invoiceKey    String?
+  amount        Decimal       @db.Decimal(14, 2)
+  expenseDate   DateTime      @db.Date
+  description   String
+  status        ExpenseStatus @default(DRAFT)
+  submittedAt   DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  submitter  User              @relation(fields: [submitterId], references: [id], onDelete: Restrict)
+  department Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  category   ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  documents  ExpenseDocument[]
+  findings   ExpenseFinding[]  @relation("ExpenseFindings")
+  relatedTo  ExpenseFinding[]  @relation("RelatedExpense")
+
+  @@index([submitterId, expenseDate])
+  @@index([status, submittedAt])
+  @@index([departmentId])
+  @@index([categoryId])
+  @@index([invoiceKey])
+}
+
+/// The file itself is in object storage under storageKey.
+model ExpenseDocument {
+  id          String   @id @default(uuid()) @db.Uuid
+  expenseId   String   @db.Uuid
+  storageKey  String   @unique
+  fileName    String
+  contentType String
+  size        Int
+  sha256      String
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  expense Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@unique([expenseId, sha256])
+  @@index([sha256])
+}
+
+/// Policy and duplicate results, kept as they were when the expense was submitted.
+model ExpenseFinding {
+  id               String       @id @default(uuid()) @db.Uuid
+  expenseId        String       @db.Uuid
+  effect           PolicyEffect
+  message          String
+  relatedExpenseId String?      @db.Uuid
+  createdAt        DateTime     @default(now()) @db.Timestamptz(3)
+
+  expense        Expense  @relation("ExpenseFindings", fields: [expenseId], references: [id], onDelete: Cascade)
+  relatedExpense Expense? @relation("RelatedExpense", fields: [relatedExpenseId], references: [id], onDelete: SetNull)
+
+  @@index([expenseId])
+  @@index([relatedExpenseId])
 }
 
 /// Append-only. A database trigger rejects updates and deletes.
