@@ -1,6 +1,7 @@
 # syntax=docker/dockerfile:1
 # Build from the repository root: docker build -f apps/api/Dockerfile --target api .
 FROM node:22-alpine AS base
+RUN apk upgrade --no-cache
 WORKDIR /app
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false NPM_CONFIG_FUND=false
 COPY package.json package-lock.json ./
@@ -21,13 +22,21 @@ FROM base AS dependencies
 RUN npm pkg delete devDependencies --workspace @finance/api \
   && npm install --omit=dev --omit=peer --no-audit --workspace @finance/shared --workspace @finance/api \
   && mkdir -p apps/api/node_modules packages/shared/node_modules
+
 # Applies database migrations. It needs the development tools, which the app image leaves out.
 FROM build AS migrate
+LABEL org.opencontainers.image.source=https://github.com/Saaduddin47/financial-workflow-system
+RUN rm -rf /usr/local/lib/node_modules /usr/local/bin/npm /usr/local/bin/npx \
+  /usr/local/bin/corepack /opt/yarn* /usr/local/bin/yarn*
+ENV PATH=/app/node_modules/.bin:$PATH
+WORKDIR /app/apps/api
 USER node
-CMD ["npm", "run", "db:deploy", "-w", "@finance/api"]
+CMD ["prisma", "migrate", "deploy"]
 
 # The API. The worker runs from the same image with another command.
 FROM node:22-alpine AS api
+LABEL org.opencontainers.image.source=https://github.com/Saaduddin47/financial-workflow-system
+RUN apk upgrade --no-cache
 WORKDIR /app
 ENV NODE_ENV=production
 # The app never installs packages, so the package managers would only add risk.

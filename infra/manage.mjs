@@ -208,7 +208,7 @@ function startDataServices(version) {
 function prepareDatabase(version) {
   compose(version, ['run', '--rm', 'migrate']);
   if (settings().DEMO_DATA === 'true') {
-    compose(version, ['run', '--rm', 'migrate', 'npm', 'run', 'db:seed', '-w', '@finance/api']);
+    compose(version, ['run', '--rm', 'migrate', 'prisma', 'db', 'seed']);
   }
   databaseTool(version, 'grant-access.sh');
 }
