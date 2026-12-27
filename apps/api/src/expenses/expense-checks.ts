@@ -62,7 +62,7 @@ export class ExpenseChecks {
         where: {
           id: { not: expense.id },
           submitterId: expense.submitterId,
-          status: { not: 'DRAFT' },
+          status: { notIn: ['DRAFT', 'REJECTED'] },
           categoryId: rule.categoryId ?? undefined,
           expenseDate: { gte: start, lt: end },
         },
@@ -91,12 +91,16 @@ export class ExpenseChecks {
     };
 
     if (expense.invoiceKey) {
-      const match = await db.expense.findFirst({
+      const matches = await db.expense.findMany({
         where: { ...others, invoiceKey: expense.invoiceKey },
         orderBy: { number: 'asc' },
       });
-      if (match) {
-        report('BLOCK', 'This invoice from this merchant has already been submitted', match.id);
+      const active = matches.find((match) => match.status !== 'REJECTED');
+      const rejected = matches[0];
+      if (active) {
+        report('BLOCK', 'This invoice from this merchant has already been submitted', active.id);
+      } else if (rejected) {
+        report('FLAG', 'An expense for this invoice was rejected before', rejected.id);
       }
     }
 

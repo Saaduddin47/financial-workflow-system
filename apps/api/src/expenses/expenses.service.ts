@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import {
   companyToday,
+  EDITABLE_STATUSES,
   type ExpenseDetail,
   type ExpenseInput,
   type ExpenseListItem,
@@ -17,7 +18,9 @@ import {
   MAX_DOCUMENTS_PER_EXPENSE,
   type Page,
   type SessionUser,
+  type SubmitExpenseInput,
 } from '@finance/shared';
+import { actionableBy, ApprovalFlow } from '../approvals/approval-flow.js';
 import { AuditService } from '../audit/audit.service.js';
 import { withUniqueConflict } from '../common/unique-conflict.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -26,22 +29,11 @@ import { type DbClient, PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { detectDocumentType } from './document-type.js';
 import { ExpenseChecks, invoiceKey } from './expense-checks.js';
+import { formatNumber, listSelect, toDateText, toListFields } from './expense-format.js';
 import { type Finding, periodRange } from './policy-rules.js';
 
 const SUBMISSION_LOCK_ID = 420_002;
 const MAX_INT = 2_147_483_647;
-
-const listSelect = {
-  id: true,
-  number: true,
-  merchant: true,
-  amount: true,
-  expenseDate: true,
-  status: true,
-  submittedAt: true,
-  category: { select: { id: true, name: true } },
-  submitter: { select: { id: true, fullName: true } },
-} satisfies Prisma.ExpenseSelect;
 
 const detailSelect = {
   ...listSelect,
@@ -59,9 +51,25 @@ const detailSelect = {
     select: { effect: true, message: true, relatedExpenseId: true },
     orderBy: [{ effect: 'asc' }, { createdAt: 'asc' }],
   },
+  submissionNote: true,
+  approvalSteps: {
+    select: {
+      id: true,
+      round: true,
+      level: true,
+      status: true,
+      approver: { select: { fullName: true } },
+      poolRole: true,
+      dueAt: true,
+      escalatedAt: true,
+      decidedBy: { select: { fullName: true } },
+      decidedAt: true,
+      comment: true,
+    },
+    orderBy: [{ round: 'asc' }, { position: 'asc' }],
+  },
 } satisfies Prisma.ExpenseSelect;
 
-type ListRow = Prisma.ExpenseGetPayload<{ select: typeof listSelect }>;
 type DetailRow = Prisma.ExpenseGetPayload<{ select: typeof detailSelect }>;
 
 export interface UploadedDocument {
@@ -78,6 +86,7 @@ export class ExpensesService {
     private readonly audit: AuditService,
     private readonly storage: StorageService,
     private readonly checks: ExpenseChecks,
+    private readonly flow: ApprovalFlow,
   ) {}
 
   async list(query: ExpenseQuery, viewer: SessionUser): Promise<Page<ExpenseListItem>> {
@@ -120,14 +129,17 @@ export class ExpensesService {
 
   async summary(viewer: SessionUser): Promise<ExpenseSummary> {
     const month = periodRange(new Date(`${companyToday()}T00:00:00Z`), 'MONTH');
-    const [drafts, submitted, groups, categories] = await Promise.all([
-      this.prisma.expense.count({ where: { submitterId: viewer.id, status: 'DRAFT' } }),
-      this.prisma.expense.count({ where: { submitterId: viewer.id, status: 'SUBMITTED' } }),
+    const [counts, groups, categories] = await Promise.all([
+      this.prisma.expense.groupBy({
+        by: ['status'],
+        where: { submitterId: viewer.id },
+        _count: true,
+      }),
       this.prisma.expense.groupBy({
         by: ['categoryId'],
         where: {
           submitterId: viewer.id,
-          status: 'SUBMITTED',
+          status: { notIn: ['DRAFT', 'REJECTED'] },
           expenseDate: { gte: month.start, lt: month.end },
         },
         _sum: { amount: true },
@@ -140,9 +152,12 @@ export class ExpensesService {
       name: names.get(group.categoryId) ?? 'Other',
       amount: group._sum.amount ?? new Prisma.Decimal(0),
     }));
+    const count = (status: DetailRow['status']) =>
+      counts.find((group) => group.status === status)?._count ?? 0;
     return {
-      drafts,
-      submitted,
+      drafts: count('DRAFT'),
+      inReview: count('SUBMITTED'),
+      needsReply: count('INFO_REQUESTED'),
       monthTotal: amounts
         .reduce((sum, { amount }) => sum.add(amount), new Prisma.Decimal(0))
         .toFixed(2),
@@ -169,7 +184,7 @@ export class ExpensesService {
 
   async update(id: string, input: ExpenseInput, actor: SessionUser): Promise<ExpenseDetail> {
     const row = await this.prisma.$transaction(async (tx) => {
-      const before = await lockOwn(tx, id, actor, 'DRAFT');
+      const before = await lockOwn(tx, id, actor, EDITABLE_STATUSES);
       await assertCategory(tx, input.categoryId);
       const updated = await tx.expense.update({
         where: { id },
@@ -184,7 +199,7 @@ export class ExpensesService {
 
   async remove(id: string, actor: SessionUser): Promise<void> {
     const keys = await this.prisma.$transaction(async (tx) => {
-      const before = await lockOwn(tx, id, actor, 'DRAFT');
+      const before = await lockOwn(tx, id, actor, ['DRAFT']);
       const documents = await tx.expenseDocument.findMany({ where: { expenseId: id } });
       await tx.expense.delete({ where: { id } });
       await this.record(tx, actor, 'expense.deleted', id, snapshot(before));
@@ -193,11 +208,15 @@ export class ExpensesService {
     await Promise.all(keys.map((key) => this.discardFile(key)));
   }
 
-  async submit(id: string, actor: SessionUser): Promise<ExpenseDetail> {
+  async submit(
+    id: string,
+    { note }: SubmitExpenseInput,
+    actor: SessionUser,
+  ): Promise<ExpenseDetail> {
     const row = await this.prisma.$transaction(async (tx) => {
       // Limits and duplicates depend on other expenses, so submissions are checked one at a time.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(${SUBMISSION_LOCK_ID}::bigint)`;
-      const draft = await lockOwn(tx, id, actor, 'DRAFT');
+      const draft = await lockOwn(tx, id, actor, EDITABLE_STATUSES);
       await assertCategory(tx, draft.categoryId);
       const submitter = await tx.user.findUniqueOrThrow({ where: { id: actor.id } });
       const findings = await this.checks.run(tx, draft, submitter.role);
@@ -205,18 +224,24 @@ export class ExpensesService {
       if (blocking.length > 0) {
         throw new ConflictException(blocking.map((finding) => finding.message).join('. '));
       }
-      const submitted = await tx.expense.update({
+      await tx.expense.update({
         where: { id },
         data: {
           status: 'SUBMITTED',
           submittedAt: new Date(),
+          submissionNote: note,
           departmentId: submitter.departmentId,
-          findings: { create: findings },
+          findings: { deleteMany: {}, create: findings },
         },
+      });
+      await this.flow.start(tx, id);
+      const submitted = await tx.expense.findUniqueOrThrow({
+        where: { id },
         select: detailSelect,
       });
       await this.record(tx, actor, 'expense.submitted', id, undefined, {
         ...snapshot(submitted),
+        note,
         flags: findings.map((finding) => finding.message),
       });
       return submitted;
@@ -226,12 +251,14 @@ export class ExpensesService {
 
   async withdraw(id: string, actor: SessionUser): Promise<ExpenseDetail> {
     const row = await this.prisma.$transaction(async (tx) => {
-      await lockOwn(tx, id, actor, 'SUBMITTED');
+      await lockOwn(tx, id, actor, ['SUBMITTED', 'INFO_REQUESTED']);
+      await this.flow.cancel(tx, id);
       const draft = await tx.expense.update({
         where: { id },
         data: {
           status: 'DRAFT',
           submittedAt: null,
+          submissionNote: null,
           departmentId: null,
           findings: { deleteMany: {} },
         },
@@ -261,7 +288,7 @@ export class ExpensesService {
     try {
       const row = await withUniqueConflict({ sha256: 'This file is already attached' }, () =>
         this.prisma.$transaction(async (tx) => {
-          const draft = await lockOwn(tx, id, actor, 'DRAFT');
+          const draft = await lockOwn(tx, id, actor, EDITABLE_STATUSES);
           if (draft.documents.length >= MAX_DOCUMENTS_PER_EXPENSE) {
             throw new ConflictException(
               `An expense can have up to ${MAX_DOCUMENTS_PER_EXPENSE} documents`,
@@ -289,7 +316,7 @@ export class ExpensesService {
 
   async removeDocument(id: string, documentId: string, actor: SessionUser): Promise<ExpenseDetail> {
     const { row, storageKey } = await this.prisma.$transaction(async (tx) => {
-      await lockOwn(tx, id, actor, 'DRAFT');
+      await lockOwn(tx, id, actor, EDITABLE_STATUSES);
       const document = await tx.expenseDocument.findFirst({
         where: { id: documentId, expenseId: id },
       });
@@ -329,7 +356,11 @@ export class ExpensesService {
     if (viewer.role === 'ADMIN' || viewer.role === 'FINANCE') return { OR: [own, submitted] };
     if (viewer.role === 'MANAGER') {
       const team = await teamIds(this.prisma, viewer.id);
-      return { OR: [own, { ...submitted, submitterId: { in: team } }] };
+      // Reviewers keep access even if the employee later moves to another team.
+      const reviewed = { approvalSteps: { some: { approverId: viewer.id } } };
+      return {
+        OR: [own, { ...submitted, submitterId: { in: team } }, { ...submitted, ...reviewed }],
+      };
     }
     return own;
   }
@@ -344,13 +375,17 @@ export class ExpensesService {
   }
 
   private async toDetail(row: DetailRow, viewer: SessionUser): Promise<ExpenseDetail> {
-    const findings: Finding[] =
-      row.status === 'DRAFT'
-        ? await this.checks.run(this.prisma, row, viewer.role)
-        : row.findings.map(({ relatedExpenseId, ...finding }) => ({
-            ...finding,
-            relatedExpenseId: relatedExpenseId ?? undefined,
-          }));
+    const editable = row.submitterId === viewer.id && EDITABLE_STATUSES.includes(row.status);
+    const decisionStep = await this.prisma.approvalStep.findFirst({
+      where: { AND: [{ expenseId: row.id }, actionableBy(viewer)] },
+      select: { id: true },
+    });
+    const findings: Finding[] = editable
+      ? await this.checks.run(this.prisma, row, viewer.role)
+      : row.findings.map(({ relatedExpenseId, ...finding }) => ({
+          ...finding,
+          relatedExpenseId: relatedExpenseId ?? undefined,
+        }));
     const relatedIds = findings.flatMap((finding) => finding.relatedExpenseId ?? []);
     // A duplicate may belong to someone else, so only name it when the viewer may open it.
     const related = relatedIds.length
@@ -378,6 +413,21 @@ export class ExpensesService {
           related: match ? { id: match.id, number: formatNumber(match.number) } : null,
         };
       }),
+      submissionNote: row.submissionNote,
+      approvalSteps: row.approvalSteps.map((step) => ({
+        id: step.id,
+        round: step.round,
+        level: step.level,
+        status: step.status,
+        approver: step.approver?.fullName ?? null,
+        group: step.poolRole === 'FINANCE' || step.poolRole === 'ADMIN' ? step.poolRole : null,
+        dueAt: step.dueAt?.toISOString() ?? null,
+        escalated: step.escalatedAt !== null,
+        decidedBy: step.decidedBy?.fullName ?? null,
+        decidedAt: step.decidedAt?.toISOString() ?? null,
+        comment: step.comment,
+      })),
+      decisionStepId: decisionStep?.id ?? null,
     };
   }
 
@@ -414,7 +464,7 @@ async function lockOwn(
   tx: DbClient,
   id: string,
   actor: SessionUser,
-  status: DetailRow['status'],
+  statuses: readonly DetailRow['status'][],
 ): Promise<DetailRow> {
   await tx.$queryRaw`SELECT "id" FROM "Expense" WHERE "id" = ${id}::uuid FOR UPDATE`;
   const row = await tx.expense.findFirst({
@@ -422,11 +472,11 @@ async function lockOwn(
     select: detailSelect,
   });
   if (!row) throw new NotFoundException('Expense not found');
-  if (row.status !== status) {
+  if (!statuses.includes(row.status)) {
     throw new ConflictException(
-      status === 'DRAFT'
-        ? 'This expense has already been submitted. Withdraw it to make changes.'
-        : 'Only submitted expenses can be withdrawn',
+      row.status === 'SUBMITTED'
+        ? 'This expense is being reviewed. Withdraw it to make changes.'
+        : 'This is not possible at the current stage of the expense',
     );
   }
   return row;
@@ -445,20 +495,6 @@ function toColumns(input: ExpenseInput) {
   };
 }
 
-function toListFields(row: ListRow): Omit<ExpenseListItem, 'documentCount' | 'flagCount'> {
-  return {
-    id: row.id,
-    number: formatNumber(row.number),
-    merchant: row.merchant,
-    amount: row.amount.toFixed(2),
-    expenseDate: toDateText(row.expenseDate),
-    status: row.status,
-    submittedAt: row.submittedAt?.toISOString() ?? null,
-    category: row.category,
-    submitter: row.submitter,
-  };
-}
-
 function snapshot(row: DetailRow): Prisma.InputJsonObject {
   return {
     number: formatNumber(row.number),
@@ -470,14 +506,6 @@ function snapshot(row: DetailRow): Prisma.InputJsonObject {
     description: row.description,
     documents: row.documents.map((document) => document.sha256),
   };
-}
-
-function toDateText(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-function formatNumber(number: number): string {
-  return `EXP-${String(number).padStart(6, '0')}`;
 }
 
 /** Reads "EXP-000042", "exp42" or "42". */

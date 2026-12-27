@@ -25,6 +25,8 @@ import {
   type PolicyRuleInput,
   policyRuleInputSchema,
   type SessionUser,
+  type SubmitExpenseInput,
+  submitExpenseSchema,
 } from '@finance/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
@@ -78,8 +80,12 @@ export class ExpensesController {
 
   @Post(':id/submit')
   @HttpCode(200)
-  submit(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() user: SessionUser) {
-    return this.expenses.submit(id, user);
+  submit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(submitExpenseSchema)) input: SubmitExpenseInput,
+    @CurrentUser() user: SessionUser,
+  ) {
+    return this.expenses.submit(id, input, user);
   }
 
   @Post(':id/withdraw')
