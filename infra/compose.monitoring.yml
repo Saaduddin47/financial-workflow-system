@@ -1,0 +1,88 @@
+# Metrics, alerts, logs and dashboards. Runs when COMPOSE_PROFILES contains "monitoring".
+x-monitoring: &monitoring
+  profiles: ['monitoring']
+  restart: unless-stopped
+  mem_limit: 512m
+  security_opt: ['no-new-privileges:true']
+
+services:
+  prometheus:
+    <<: *monitoring
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+
+  alertmanager:
+    <<: *monitoring
+    image: prom/alertmanager:v0.35.1
+    command: ['--config.file=/etc/alertmanager/config.yml', '--cluster.listen-address=']
+    configs:
+      - source: alertmanager
+        target: /etc/alertmanager/config.yml
+
+  loki:
+    <<: *monitoring
+    image: grafana/loki:3.6.24
+    command: ['-config.file=/etc/loki/config.yml']
+    volumes:
+      - ./monitoring/loki.yml:/etc/loki/config.yml:ro
+      - loki-data:/loki
+
+  # Sends the logs of this project's containers to Loki. Reading them needs the Docker socket,
+  # which gives wide access to Docker, so nothing else gets it.
+  alloy:
+    <<: *monitoring
+    image: grafana/alloy:v1.23.0
+    command: ['run', '--storage.path=/tmp/alloy', '/etc/alloy/config.alloy']
+    environment:
+      PROJECT: ${PROJECT:?}
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  grafana:
+    <<: *monitoring
+    image: grafana/grafana:13.4.1
+    ports:
+      - '127.0.0.1:${GRAFANA_PORT:-3030}:3000'
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:?}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/dashboards/overview.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+
+configs:
+  alertmanager:
+    content: |
+      global:
+        smtp_smarthost: '${SMTP_HOST:?}:${SMTP_PORT:?}'
+        smtp_from: '${MAIL_FROM:?}'
+        smtp_auth_username: '${SMTP_USER:-}'
+        smtp_auth_password: '${SMTP_PASSWORD:-}'
+        smtp_require_tls: ${ALERT_REQUIRE_TLS:-true}
+      route:
+        receiver: operations
+        group_by: [alertname]
+        group_wait: 30s
+        repeat_interval: 12h
+      receivers:
+        - name: operations
+          email_configs:
+            - to: '${ALERT_EMAIL:?}'
+              send_resolved: true
+
+volumes:
+  prometheus-data:
+  loki-data:
+  grafana-data:

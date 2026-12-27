@@ -1,0 +1,41 @@
+groups:
+  - name: finance
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 2m
+        annotations:
+          summary: 'The {{ $labels.job }} is not answering'
+
+      - alert: ManyErrors
+        expr: |
+          sum(rate(finance_http_request_duration_seconds_count{status=~"5.."}[5m]))
+            / sum(rate(finance_http_request_duration_seconds_count[5m])) > 0.05
+        for: 5m
+        annotations:
+          summary: 'More than 5% of requests fail ({{ $value | humanizePercentage }})'
+
+      - alert: SlowRequests
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(finance_http_request_duration_seconds_bucket[5m]))) > 2
+        for: 10m
+        annotations:
+          summary: 'One in twenty requests takes longer than 2 seconds'
+
+      - alert: JobsStalled
+        expr: time() - finance_job_last_success_timestamp_seconds > 600
+        annotations:
+          summary: 'The job {{ $labels.job }} has not succeeded for ten minutes'
+
+      - alert: EmailBacklog
+        expr: finance_emails_waiting > 20 or finance_emails_given_up > 0
+        for: 15m
+        annotations:
+          summary: '{{ $value }} emails are stuck. Check the mail server.'
+
+      - alert: BackupTooOld
+        expr: time() - finance_backup_last_success_timestamp_seconds > 26 * 3600
+        for: 15m
+        annotations:
+          summary: 'There has been no successful backup for more than 26 hours'
