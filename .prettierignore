@@ -1,5 +1,7 @@
 node_modules
 dist
+backups
+environments
 coverage
 package-lock.json
 apps/api/src/generated

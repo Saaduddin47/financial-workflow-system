@@ -21,6 +21,7 @@ apps/api/src/generated/
 # Local data
 /uploads/
 /backups/
+/environments/
 *.dump
 
 # Test output
