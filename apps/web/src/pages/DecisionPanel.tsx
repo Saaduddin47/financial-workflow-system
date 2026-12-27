@@ -3,6 +3,7 @@ import { Check, MessageCircleQuestionMark, X } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useDecide } from '../api/approvals';
+import { BudgetEffect } from '../components/budget-ui';
 import { SubmitButton } from '../components/feedback';
 import { TextAreaField } from '../components/Field';
 import { errorMessage, validate } from '../lib/form';
@@ -54,6 +55,7 @@ export function DecisionPanel({
       <p className="mt-1 mb-4 text-sm text-ink-600">
         {expense.submitter.fullName} will see your comment.
       </p>
+      <BudgetEffect impacts={expense.budgetImpact} />
       <TextAreaField
         label="Comment"
         hint="Needed when you reject or ask a question."

@@ -3,6 +3,7 @@ import {
   BadgeIndianRupee,
   Bell,
   BellRing,
+  ChartPie,
   CircleCheckBig,
   CircleX,
   ClipboardCheck,
@@ -23,6 +24,7 @@ const LOOKS: Record<NotificationType, { icon: LucideIcon; style: string }> = {
   EXPENSE_APPROVED: { icon: CircleCheckBig, style: 'bg-peacock-50 text-peacock-800' },
   EXPENSE_PAID: { icon: BadgeIndianRupee, style: 'bg-marigold-50 text-marigold-700' },
   EXPENSE_REJECTED: { icon: CircleX, style: 'bg-coral-50 text-coral-700' },
+  BUDGET_ALERT: { icon: ChartPie, style: 'bg-coral-50 text-coral-700' },
 };
 
 export function NotificationBell() {
@@ -107,7 +109,7 @@ function NotificationRow({ item, onOpen }: { item: Notification; onOpen: () => v
         className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left text-sm transition hover:border-peacock-400 hover:bg-peacock-50 ${item.read ? 'border-ink-100' : 'border-peacock-200 bg-peacock-50/50'}`}
         onClick={() => {
           onOpen();
-          if (item.expenseId) void navigate(`/expenses/${item.expenseId}`);
+          if (item.link) void navigate(item.link);
         }}
       >
         <span

@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useReviewInvoice } from '../api/finance';
+import { BudgetEffect } from '../components/budget-ui';
 import { ExpenseStatusBadge } from '../components/expense-ui';
 import { SubmitButton } from '../components/feedback';
 import { TextAreaField } from '../components/Field';
@@ -71,6 +72,7 @@ export function InvoiceReview({ invoice }: { invoice: InvoiceDetail }) {
           ? 'Compare the details with the document. A different person then authorizes the payment.'
           : 'Attach the document before verifying this invoice.'}
       </p>
+      <BudgetEffect impacts={invoice.budgetImpact} />
       <TextAreaField
         label="Reason"
         hint="Needed only when you reject."
