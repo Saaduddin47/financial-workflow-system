@@ -2,6 +2,7 @@ import { Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import { createTransport } from 'nodemailer';
 import { getEnv } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { notificationLink } from './notifications.service.js';
 
 const BATCH = 20;
 const MAX_ATTEMPTS = 10;
@@ -26,15 +27,26 @@ export class EmailSender implements OnModuleDestroy {
 
   /** Emails waiting notifications and returns how many were sent. */
   async sendPending(): Promise<number> {
+    let total = 0;
+    for (;;) {
+      const ids = await this.claim();
+      const sent = await this.send(ids);
+      total += sent;
+      // When a whole batch fails, the mail server is probably down. The next run tries again.
+      if (ids.length < BATCH || sent === 0) return total;
+    }
+  }
+
+  private async send(ids: string[]): Promise<number> {
     let sent = 0;
-    for (const id of await this.claim()) {
+    for (const id of ids) {
       const notification = await this.prisma.notification.findUnique({
         where: { id },
         include: { user: { select: { email: true, fullName: true } } },
       });
       if (!notification) continue;
-      const { title, body, expenseId, user } = notification;
-      const link = `${getEnv().WEB_ORIGIN}${expenseId ? `/expenses/${expenseId}` : ''}`;
+      const { title, body, user } = notification;
+      const link = `${getEnv().WEB_ORIGIN}${notificationLink(notification) ?? ''}`;
       try {
         await this.transport.sendMail({
           from: { name: 'Financial Workflow', address: getEnv().MAIL_FROM },

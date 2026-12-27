@@ -10,7 +10,12 @@ export interface NewNotification {
   title: string;
   body: string;
   expenseId?: string;
+  /** The page to open, when it is not the expense. */
+  link?: string;
 }
+
+export const notificationLink = (row: { link: string | null; expenseId: string | null }) =>
+  row.link ?? (row.expenseId ? `/expenses/${row.expenseId}` : null);
 
 @Injectable()
 export class NotificationsService {
@@ -45,12 +50,13 @@ export class NotificationsService {
     ]);
     return {
       unread,
-      items: rows.map(({ id, type, title, body, expenseId, readAt, createdAt }) => ({
+      items: rows.map(({ id, type, title, body, expenseId, link, readAt, createdAt }) => ({
         id,
         type,
         title,
         body,
         expenseId,
+        link: notificationLink({ link, expenseId }),
         read: readAt !== null,
         createdAt: createdAt.toISOString(),
       })),
