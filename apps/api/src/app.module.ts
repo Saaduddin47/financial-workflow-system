@@ -4,6 +4,7 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ApprovalsModule } from './approvals/approvals.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
+import { BudgetsModule } from './budgets/budgets.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { HealthController } from './health/health.controller.js';
@@ -21,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ExpensesModule,
     ApprovalsModule,
     FinanceModule,
+    BudgetsModule,
     NotificationsModule,
   ],
   controllers: [HealthController],

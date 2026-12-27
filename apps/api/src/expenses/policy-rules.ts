@@ -2,7 +2,6 @@ import { formatMoney, type PolicyEffect, type PolicyPeriod } from '@finance/shar
 import { type PolicyRule, Prisma } from '../generated/prisma/client.js';
 
 const DAY_MS = 86_400_000;
-const PERIOD_MONTHS: Record<PolicyPeriod, number> = { MONTH: 1, QUARTER: 3, YEAR: 12 };
 const PERIOD_NAMES: Record<PolicyPeriod, string> = {
   MONTH: 'monthly',
   QUARTER: 'quarterly',
@@ -58,17 +57,6 @@ function findProblem(rule: PolicyRule, facts: PolicyFacts): string | null {
         : null;
     }
   }
-}
-
-/** The calendar month, quarter or year containing a date. The end is exclusive. */
-export function periodRange(date: Date, period: PolicyPeriod): { start: Date; end: Date } {
-  const months = PERIOD_MONTHS[period];
-  const first = Math.floor(date.getUTCMonth() / months) * months;
-  const year = date.getUTCFullYear();
-  return {
-    start: new Date(Date.UTC(year, first, 1)),
-    end: new Date(Date.UTC(year, first + months, 1)),
-  };
 }
 
 function money(amount: Prisma.Decimal): string {

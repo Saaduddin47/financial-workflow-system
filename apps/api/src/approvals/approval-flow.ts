@@ -7,6 +7,7 @@ import {
   type SessionUser,
 } from '@finance/shared';
 import { AuditService } from '../audit/audit.service.js';
+import { BudgetTracker } from '../budgets/budget-tracker.js';
 import { formatNumber } from '../expenses/expense-format.js';
 import type { ApprovalStepStatus, Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
@@ -19,6 +20,8 @@ const expenseSelect = {
   number: true,
   merchant: true,
   amount: true,
+  expenseDate: true,
+  departmentId: true,
   submitterId: true,
   submitter: { select: { fullName: true } },
 } satisfies Prisma.ExpenseSelect;
@@ -67,6 +70,7 @@ export class ApprovalFlow {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly notifications: NotificationsService,
+    private readonly budgets: BudgetTracker,
   ) {}
 
   /** Plans the steps for a new round and opens the first one. */
@@ -274,6 +278,9 @@ export class ApprovalFlow {
       if (!step) {
         await tx.expense.update({ where: { id: expense.id }, data: { status: 'APPROVED' } });
         await tx.payment.create({ data: { expenseId: expense.id, amount: expense.amount } });
+        if (expense.departmentId) {
+          await this.budgets.update(tx, expense.departmentId, expense.expenseDate);
+        }
         await this.notifications.send(tx, [expense.submitterId], {
           type: 'EXPENSE_APPROVED',
           title: `${formatNumber(expense.number)} was approved`,

@@ -6,6 +6,7 @@ import {
   type Payment,
   type PaymentQuery,
   type PaymentSummary,
+  periodRange,
   type RecordPaymentInput,
   type Reimbursement,
   type ReimbursementQuery,
@@ -14,7 +15,6 @@ import {
 } from '@finance/shared';
 import { AuditService } from '../audit/audit.service.js';
 import { formatReference, fromDateText, parseReference, toDateText } from '../common/reference.js';
-import { periodRange } from '../expenses/policy-rules.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { type DbClient, PrismaService } from '../prisma/prisma.service.js';

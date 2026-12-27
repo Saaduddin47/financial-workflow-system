@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { type PolicyRule, Prisma } from '../generated/prisma/client.js';
 import { invoiceKey } from './expense-checks.js';
-import { evaluateRules, periodRange, type PolicyFacts } from './policy-rules.js';
+import { evaluateRules, type PolicyFacts } from './policy-rules.js';
 
 const day = (text: string) => new Date(`${text}T00:00:00Z`);
 const decimal = (value: string) => new Prisma.Decimal(value);
@@ -62,16 +62,6 @@ describe('policy rules', () => {
     const age = { type: 'MAX_AGE_DAYS', days: 30 } as const;
     expect(broken(age, { expenseDate: day('2026-05-16') })).toBe(false);
     expect(broken(age, { expenseDate: day('2026-05-15') })).toBe(true);
-  });
-});
-
-describe('periodRange', () => {
-  it.each([
-    ['MONTH', '2026-12-31', '2026-12-01', '2027-01-01'],
-    ['QUARTER', '2026-05-10', '2026-04-01', '2026-07-01'],
-    ['YEAR', '2026-05-10', '2026-01-01', '2027-01-01'],
-  ] as const)('finds the %s containing %s', (period, date, start, end) => {
-    expect(periodRange(day(date), period)).toEqual({ start: day(start), end: day(end) });
   });
 });
 

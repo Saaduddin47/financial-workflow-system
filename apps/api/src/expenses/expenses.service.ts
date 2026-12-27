@@ -17,11 +17,13 @@ import {
   type ExpenseSummary,
   MAX_DOCUMENTS_PER_EXPENSE,
   type Page,
+  periodRange,
   type SessionUser,
   type SubmitExpenseInput,
 } from '@finance/shared';
 import { actionableBy, ApprovalFlow } from '../approvals/approval-flow.js';
 import { AuditService } from '../audit/audit.service.js';
+import { BudgetTracker } from '../budgets/budget-tracker.js';
 import { formatReference, fromDateText, parseReference, toDateText } from '../common/reference.js';
 import { withUniqueConflict } from '../common/unique-conflict.js';
 import { cleanFileName, type UploadedDocument } from '../common/upload.js';
@@ -33,7 +35,7 @@ import { StorageService } from '../storage/storage.service.js';
 import { detectDocumentType } from './document-type.js';
 import { ExpenseChecks, invoiceKey } from './expense-checks.js';
 import { formatNumber, listSelect, toListFields } from './expense-format.js';
-import { type Finding, periodRange } from './policy-rules.js';
+import type { Finding } from './policy-rules.js';
 
 const SUBMISSION_LOCK_ID = 420_002;
 
@@ -86,6 +88,7 @@ export class ExpensesService {
     private readonly storage: StorageService,
     private readonly checks: ExpenseChecks,
     private readonly flow: ApprovalFlow,
+    private readonly budgets: BudgetTracker,
   ) {}
 
   async list(query: ExpenseQuery, viewer: SessionUser): Promise<Page<ExpenseListItem>> {
@@ -428,6 +431,14 @@ export class ExpensesService {
         comment: step.comment,
       })),
       decisionStepId: decisionStep?.id ?? null,
+      budgetImpact: decisionStep
+        ? await this.budgets.impact(
+            this.prisma,
+            row.department?.id ?? null,
+            row.expenseDate,
+            row.amount,
+          )
+        : [],
       payment: row.payment ? toPaymentInfo(row.payment) : null,
       matchedInvoice:
         row.invoice && (viewer.role === 'ADMIN' || viewer.role === 'FINANCE')

@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { companyToday } from '@finance/shared';
+import { companyToday, periodRange } from '@finance/shared';
 import { formatReference } from '../common/reference.js';
 import { Prisma, type Role } from '../generated/prisma/client.js';
 import type { DbClient } from '../prisma/prisma.service.js';
-import { evaluateRules, type Finding, periodRange } from './policy-rules.js';
+import { evaluateRules, type Finding } from './policy-rules.js';
 
 export interface CheckedExpense {
   id: string;

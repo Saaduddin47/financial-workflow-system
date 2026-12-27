@@ -19,6 +19,7 @@ import {
   type SessionUser,
 } from '@finance/shared';
 import { AuditService } from '../audit/audit.service.js';
+import { BudgetTracker } from '../budgets/budget-tracker.js';
 import { formatReference, fromDateText, parseReference, toDateText } from '../common/reference.js';
 import { withUniqueConflict } from '../common/unique-conflict.js';
 import { cleanFileName, type UploadedDocument } from '../common/upload.js';
@@ -63,6 +64,7 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly storage: StorageService,
+    private readonly budgets: BudgetTracker,
   ) {}
 
   async list(query: InvoiceQuery): Promise<Page<InvoiceListItem>> {
@@ -238,6 +240,10 @@ export class InvoicesService {
           comment: updated.reviewComment,
           expense: updated.expense ? formatReference('EXP', updated.expense.number) : null,
         });
+        // A matched invoice is already counted through its expense.
+        if (updated.status === 'VERIFIED') {
+          await this.budgets.update(tx, updated.departmentId, updated.invoiceDate);
+        }
         return updated;
       }),
     );
@@ -269,6 +275,9 @@ export class InvoicesService {
         include: invoiceInclude,
       });
       await this.record(tx, actor, 'invoice.reopened', id, { status: invoice.status });
+      if (invoice.status === 'VERIFIED') {
+        await this.budgets.update(tx, updated.departmentId, updated.invoiceDate);
+      }
       return updated;
     });
     return this.toDetail(row, actor);
@@ -298,6 +307,10 @@ export class InvoicesService {
       payment: row.payment ? toPaymentInfo(row.payment) : null,
       warnings: open ? await findInvoiceWarnings(this.prisma, row) : [],
       possibleMatches: open ? await findPossibleMatches(this.prisma, row) : [],
+      budgetImpact:
+        row.status === 'RECEIVED'
+          ? await this.budgets.impact(this.prisma, row.departmentId, row.invoiceDate, row.amount)
+          : [],
       canReview: row.status === 'RECEIVED' && row.enteredById !== viewer.id,
     };
   }
