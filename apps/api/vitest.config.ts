@@ -34,6 +34,7 @@ export default defineConfig({
       NODE_ENV: 'test',
       DATABASE_URL: databaseUrl,
       LOGIN_ATTEMPTS_PER_MINUTE: '1000',
+      S3_BUCKET: 'finance-documents-test',
     },
   },
 });
