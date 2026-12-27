@@ -2,9 +2,7 @@
 
 A web platform for employee expenses, invoice processing, multilevel approvals, department budgets and reimbursements.
 
-**Status:** in development.
-
-## What works today
+## What it does
 
 - **People:** employees, departments, reporting lines and profiles, with access based on role.
 - **Expenses:** drafts, PDF, JPEG and PNG receipts, submission and withdrawal. Drafts are private. Submitted expenses are visible to the employee's managers, finance and administrators.
@@ -29,6 +27,7 @@ The app records payments but does not move money.
 - NestJS API with Prisma and PostgreSQL
 - Redis and BullMQ for background jobs
 - MinIO for S3-compatible document storage
+- Docker Compose for the test and production environments, with Prometheus, Loki and Grafana for monitoring
 
 ## Local setup
 
@@ -53,3 +52,64 @@ Stored documents are encrypted with `S3_ENCRYPTION_KEY`. They cannot be read aga
 - `npm run lint`
 - `npm run typecheck`
 - `npm test` (needs the local services; uses a separate `finance_test` database)
+- `npm run test:e2e` runs the whole app in a browser. It needs the test environment below, and once `npx playwright install chromium`.
+
+## Environments
+
+Development runs from the source code. Test and production run the same Docker images and differ only in their settings.
+
+|             | Web app               | Email                 | Data                                        |
+| ----------- | --------------------- | --------------------- | ------------------------------------------- |
+| Development | http://localhost:5180 | http://localhost:8025 | Demo people                                 |
+| Test        | http://localhost:5181 | http://localhost:8026 | Demo people                                 |
+| Production  | http://localhost:8080 | http://localhost:8027 | Empty until you add the first administrator |
+
+One command runs both. Call it with `node` directly:
+
+```sh
+node infra/manage.mjs create production            # once: writes settings with new random secrets
+node infra/manage.mjs deploy production --build    # build this commit and deploy it
+node infra/manage.mjs deploy production v1.0.0     # or deploy images that CI published
+node infra/manage.mjs admin production --email you@example.com --name "Your Name"
+node infra/manage.mjs status production
+node infra/manage.mjs stop production              # keeps the data; deploy again to start
+```
+
+`admin` prints a one-time password for the first administrator, who adds everyone else in the app. Start with departments, people and expense categories (on the Policies page).
+
+**Keep a copy of `environments/production.env` somewhere safe.** It is not in Git. Without its `S3_ENCRYPTION_KEY`, stored documents and their backups cannot be read.
+
+### Deploy and roll back
+
+A deployment backs up the data, updates the database, starts the new version and checks that it answers. If it does not, the version before is started again. The app is briefly unavailable while it restarts.
+
+`node infra/manage.mjs rollback production` goes back one version. It does not change the data, so every migration has to work with the version before it: add first, and remove in a later release.
+
+### Back up and restore
+
+Each environment backs up its database and documents every 24 hours and keeps the last 14 in `backups/`.
+
+```sh
+node infra/manage.mjs backup production
+node infra/manage.mjs restore production <backup>  # leave the name out to see the list
+```
+
+A restore replaces all current data, after backing it up. Backups stay on this machine, so copy the folder elsewhere to survive a broken disk.
+
+### Monitoring
+
+Production includes Grafana at http://localhost:3030. Sign in as `admin` with `GRAFANA_PASSWORD` from the settings file. The dashboard shows requests, response times, background jobs, the last backup, and warnings from the logs.
+
+`ALERT_EMAIL` gets an email when a service is down, many requests fail or are slow, background jobs stall, emails pile up, or there has been no backup for 26 hours. A failed backup is tried again every five minutes.
+
+### Before real use
+
+This setup is for one machine and only answers on that machine. To open it to others:
+
+- Put a proxy with HTTPS in front of the web app and the document storage, and set `WEB_ORIGIN` and `DOCUMENTS_ORIGIN` to the public addresses.
+- Let `apps/web/nginx.conf` trust that proxy for visitor addresses. Otherwise everyone shares one sign-in limit, and the audit trail shows the proxy's address.
+- Enter a real mail server in the settings and remove `mailbox` from `COMPOSE_PROFILES`. Until then, Mailpit catches all email. Set `ALERT_REQUIRE_TLS=true` as well.
+
+## Continuous integration
+
+Every push is checked, then deployed to a temporary test environment, scanned for vulnerabilities and tested in a browser. Images that pass on `main` are published under their commit, and version tags such as `v1.0.0` under their name as well.
