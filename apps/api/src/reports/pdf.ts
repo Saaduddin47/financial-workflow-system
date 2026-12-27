@@ -13,9 +13,10 @@ import PDFDocument from 'pdfkit';
 export const MAX_PDF_ROWS = 2000;
 
 // Includes the rupee sign and Devanagari, which the fonts built into PDF readers lack.
-const { resolve } = createRequire(import.meta.url);
-const REGULAR = resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf');
-const BOLD = resolve('@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf');
+// Written as require.resolve so that Vercel sees the files and includes them.
+const require = createRequire(import.meta.url);
+const REGULAR = require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf');
+const BOLD = require.resolve('@expo-google-fonts/noto-sans/700Bold/NotoSans_700Bold.ttf');
 
 const COLORS = {
   ink: '#04202B',
