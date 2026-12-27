@@ -16,6 +16,9 @@ if (!databaseUrl || !new URL(databaseUrl).pathname.endsWith('_test')) {
 // Also read by the global setup, which runs in this process.
 process.env.DATABASE_URL = databaseUrl;
 
+// A separate Redis database, so tests never take jobs from a worker that is running locally.
+const redisUrl = new URL('/1', process.env.REDIS_URL ?? 'redis://127.0.0.1:6379').href;
+
 export default defineConfig({
   // SWC emits the decorator metadata that NestJS dependency injection needs.
   plugins: [
@@ -33,6 +36,7 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: databaseUrl,
+      REDIS_URL: redisUrl,
       LOGIN_ATTEMPTS_PER_MINUTE: '1000',
       S3_BUCKET: 'finance-documents-test',
     },

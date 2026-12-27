@@ -1,62 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import { companyToday, type ExpenseDetail } from '@finance/shared';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../src/generated/prisma/client.js';
-import { createTestApp, createUser, TEST_PASSWORD, type TestApp } from './test-app.js';
-
-type Method = 'get' | 'post' | 'put' | 'delete';
+import { createCategoryIn, createDraft, type Person, signInTo, submit } from './people-helpers.js';
+import { createTestApp, createUser, type TestApp } from './test-app.js';
 
 let test: TestApp;
 
 beforeAll(async () => {
   test = await createTestApp();
+  // Every submission needs someone who can review it.
+  await createUser(test.prisma, { role: 'FINANCE' });
+  await createUser(test.prisma, { role: 'ADMIN' });
 });
 
 afterAll(async () => {
   await test.app.close();
 });
 
-async function signIn(overrides: { role?: Role; managerId?: string } = {}) {
-  const user = await createUser(test.prisma, overrides);
-  const response = await request(test.server)
-    .post('/api/auth/login')
-    .send({ email: user.email, password: TEST_PASSWORD });
-  const { accessToken } = response.body as { accessToken: string };
-  const call = (method: Method, path: string) =>
-    request(test.server)[method](`/api${path}`).set('Authorization', `Bearer ${accessToken}`);
-  return { user, call };
-}
-
-type Person = Awaited<ReturnType<typeof signIn>>;
-
-/** Each test uses its own category, so rules from one test never affect another. */
-const createCategory = () => test.prisma.expenseCategory.create({ data: { name: randomUUID() } });
-
-async function createDraft(
-  person: Person,
-  categoryId: string,
-  overrides: Record<string, unknown> = {},
-): Promise<ExpenseDetail> {
-  const response = await person.call('post', '/expenses').send({
-    categoryId,
-    merchant: `Shop ${randomUUID()}`,
-    invoiceNumber: null,
-    amount: '100.00',
-    expenseDate: companyToday(),
-    description: 'Team supplies',
-    ...overrides,
-  });
-  expect(response.status).toBe(201);
-  return response.body as ExpenseDetail;
-}
+const signIn = (overrides: { role?: Role; managerId?: string } = {}) => signInTo(test, overrides);
+const createCategory = () => createCategoryIn(test);
 
 const pdf = (text: string = randomUUID()) => Buffer.from(`%PDF-1.4\n${text}`);
 
 const attach = (person: Person, id: string, content: Buffer, name = 'receipt.pdf') =>
   person.call('post', `/expenses/${id}/documents`).attach('file', content, name);
-
-const submit = (person: Person, id: string) => person.call('post', `/expenses/${id}/submit`);
 
 describe('expense lifecycle', () => {
   it('goes from draft to submitted and back, and records each step', async () => {

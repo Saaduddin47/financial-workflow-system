@@ -25,7 +25,7 @@ jobs:
       - run: npm ci
       - run: cp .env.example .env
       # The same services as local development, with the demo credentials from .env.example.
-      - run: docker compose -f infra/compose.yml --env-file .env up -d --wait postgres minio
+      - run: docker compose -f infra/compose.yml --env-file .env up -d --wait
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
