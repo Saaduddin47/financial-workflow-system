@@ -34,7 +34,8 @@ services:
       retries: 12
 
   minio:
-    image: minio/minio:latest
+    # A maintained fork of MinIO, whose own public images were deleted in September 2026.
+    image: pgsty/silo:RELEASE.2026-12-16T00-00-00Z@sha256:e4c99e238f95c277084ff4ea3d1767cda5cd53739d1405d86f5bb6cfa5022d8f
     restart: unless-stopped
     command: ['server', '/data', '--console-address', ':9001']
     environment:
