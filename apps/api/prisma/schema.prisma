@@ -1,0 +1,88 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  EMPLOYEE
+  MANAGER
+  FINANCE
+  ADMIN
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  members User[]
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  employeeCode String   @unique
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  jobTitle     String?
+  role         Role     @default(EMPLOYEE)
+  isActive     Boolean  @default(true)
+  departmentId String?  @db.Uuid
+  managerId    String?  @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  department    Department?    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  manager       User?          @relation("ReportingLine", fields: [managerId], references: [id], onDelete: Restrict)
+  reports       User[]         @relation("ReportingLine")
+  refreshTokens RefreshToken[]
+  auditEntries  AuditLog[]
+
+  @@index([departmentId])
+  @@index([managerId])
+}
+
+/// Only a hash of each token is stored. Tokens rotated from the same login share a familyId.
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  familyId  String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  revokedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+/// Append-only. A database trigger rejects updates and deletes.
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  before     Json?
+  after      Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId])
+  @@index([actorId])
+  @@index([createdAt])
+}
