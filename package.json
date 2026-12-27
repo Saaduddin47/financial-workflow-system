@@ -13,8 +13,9 @@
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint .",
-    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run build:shared && npm run typecheck --workspaces --if-present && tsc -p e2e",
     "test": "npm run build:shared && npm run test --workspaces --if-present",
+    "test:e2e": "playwright test -c e2e",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "services:up": "docker compose --env-file .env -f infra/compose.yml up -d --wait",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "globals": "^17.15.1",
