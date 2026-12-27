@@ -28,7 +28,7 @@ const MARGIN = 36;
 const PADDING = 5;
 const FONT_SIZE = 8;
 const ROW_HEIGHT = 19;
-const WEIGHTS = { text: 1.5, money: 1.25, number: 0.8, percent: 0.7, date: 1 };
+const LEFT_ALIGNED = new Set(['text', 'date']);
 
 const dateFormat = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'UTC' });
 const stampFormat = new Intl.DateTimeFormat('en-IN', {
@@ -71,8 +71,7 @@ export async function toPdf(report: Report, author: string): Promise<Buffer> {
   const width = doc.page.width - MARGIN * 2;
   // The last line of each page is kept for the page number.
   const bottom = doc.page.height - MARGIN - 16;
-  const weight = report.columns.reduce((sum, { type }) => sum + WEIGHTS[type], 0);
-  const widths = report.columns.map(({ type }) => (WEIGHTS[type] / weight) * width);
+  const widths = columnWidths(doc, report, width);
   let y = MARGIN;
 
   const line = (cells: string[], font: 'regular' | 'bold', color: string, fill?: string) => {
@@ -83,7 +82,7 @@ export async function toPdf(report: Report, author: string): Promise<Buffer> {
       const room = (widths[index] ?? 0) - PADDING * 2;
       doc.text(fit(doc, cell, room), x + PADDING, y + 4, {
         width: room + 1,
-        align: report.columns[index]?.type === 'text' ? 'left' : 'right',
+        align: LEFT_ALIGNED.has(report.columns[index]?.type ?? 'text') ? 'left' : 'right',
         lineBreak: false,
       });
       x += widths[index] ?? 0;
@@ -144,6 +143,27 @@ export async function toPdf(report: Report, author: string): Promise<Buffer> {
   doc.end();
   await finished;
   return Buffer.concat(chunks);
+}
+
+/** Fits each column to its longest value. When that is too wide, only text columns give up space. */
+function columnWidths(doc: PDFKit.PDFDocument, report: Report, width: number): number[] {
+  // Bold is the widest style, so a column that fits it fits everything.
+  doc.font('bold').fontSize(FONT_SIZE);
+  const wanted = report.columns.map(({ type, label }, column) => {
+    const values = [...report.rows, report.totals ?? []].map((row) =>
+      show(type, row[column] ?? null),
+    );
+    const longest = values.reduce((a, b) => (b.length > a.length ? b : a), '');
+    const room = Math.max(doc.widthOfString(label), doc.widthOfString(longest));
+    return room + PADDING * 2 + 1;
+  });
+  const isText = report.columns.map(({ type }) => type === 'text');
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const extra = width - sum(wanted);
+  if (extra >= 0) return wanted.map((value) => value + extra / wanted.length);
+  const text = sum(wanted.filter((_, column) => isText[column]));
+  const shrink = Math.max(0.2, (text + extra) / text);
+  return wanted.map((value, column) => (isText[column] ? value * shrink : value));
 }
 
 /** Shortens text that is wider than its column. */
