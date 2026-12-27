@@ -225,7 +225,7 @@ export class EmployeesService {
 }
 
 /** Everyone below a manager, at any depth. UNION also stops the search if data ever loops. */
-async function teamIds(db: DbClient, managerId: string): Promise<string[]> {
+export async function teamIds(db: DbClient, managerId: string): Promise<string[]> {
   const rows = await db.$queryRaw<{ id: string }[]>`
     WITH RECURSIVE team AS (
       SELECT "id" FROM "User" WHERE "managerId" = ${managerId}::uuid
