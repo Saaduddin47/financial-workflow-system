@@ -38,3 +38,6 @@ logs/
 .cursor/
 .DS_Store
 Thumbs.db
+
+# Vercel link and downloads
+.vercel/
