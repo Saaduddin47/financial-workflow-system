@@ -46,3 +46,29 @@ export async function createDraft(
 }
 
 export const submit = (person: Person, id: string) => person.call('post', `/expenses/${id}/submit`);
+
+export async function open(person: Person, id: string): Promise<ExpenseDetail> {
+  const response = await person.call('get', `/expenses/${id}`);
+  expect(response.status).toBe(200);
+  return response.body as ExpenseDetail;
+}
+
+export const decideStep = (
+  person: Person,
+  stepId: string,
+  decision: string,
+  comment: string | null,
+) => person.call('post', `/approvals/${stepId}/decision`).send({ decision, comment });
+
+/** Decides the way the app does: with the step shown to this person. */
+export async function decide(
+  person: Person,
+  id: string,
+  decision = 'APPROVE',
+  comment: string | null = null,
+) {
+  const { decisionStepId } = await open(person, id);
+  expect(decisionStepId).not.toBeNull();
+  const response = await decideStep(person, decisionStepId ?? '', decision, comment);
+  expect(response.status).toBe(204);
+}

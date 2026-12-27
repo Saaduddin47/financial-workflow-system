@@ -1,4 +1,4 @@
-import type { ApprovalItem, ExpenseDetail, NotificationList, Page } from '@finance/shared';
+import type { ApprovalItem, NotificationList, Page } from '@finance/shared';
 import { NestFactory } from '@nestjs/core';
 import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,7 +10,10 @@ import { WorkerModule } from '../src/worker/worker.module.js';
 import {
   createCategoryIn,
   createDraft,
+  decide,
+  decideStep,
   expenseInput,
+  open,
   type Person,
   signInTo,
   submit,
@@ -39,33 +42,11 @@ afterAll(async () => {
   await test.app.close();
 });
 
-async function open(person: Person, id: string): Promise<ExpenseDetail> {
-  const response = await person.call('get', `/expenses/${id}`);
-  expect(response.status).toBe(200);
-  return response.body as ExpenseDetail;
-}
-
 async function submitNew(person: Person, amount = '100'): Promise<string> {
   const category = await createCategoryIn(test);
   const { id } = await createDraft(person, category.id, { amount });
   expect((await submit(person, id)).status).toBe(200);
   return id;
-}
-
-const decideStep = (person: Person, stepId: string, decision: string, comment: string | null) =>
-  person.call('post', `/approvals/${stepId}/decision`).send({ decision, comment });
-
-/** Decides the way the app does: with the step shown to this person. */
-async function decide(
-  person: Person,
-  id: string,
-  decision = 'APPROVE',
-  comment: string | null = null,
-) {
-  const { decisionStepId } = await open(person, id);
-  expect(decisionStepId).not.toBeNull();
-  const response = await decideStep(person, decisionStepId ?? '', decision, comment);
-  expect(response.status).toBe(204);
 }
 
 const canDecide = async (person: Person, id: string) =>
