@@ -9,7 +9,8 @@ import { type Prisma, PrismaClient, type Role } from '../src/generated/prisma/cl
 const DEMO_PASSWORD = 'Local-Demo-Only-1';
 
 const env = getEnv();
-if (env.NODE_ENV === 'production') {
+// The test environment runs the production build, and allows this explicitly.
+if (env.NODE_ENV === 'production' && process.env.DEMO_DATA !== 'true') {
   throw new Error('Demo data cannot be loaded in production');
 }
 

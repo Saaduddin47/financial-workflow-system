@@ -1,0 +1,14 @@
+# Only what the images need. Secrets, backups and local builds never reach the build context.
+*
+!package.json
+!package-lock.json
+!tsconfig.base.json
+!packages
+!apps
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/.env*
+apps/api/src/generated
+apps/api/test

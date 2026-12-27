@@ -127,6 +127,9 @@ const router = createBrowserRouter([
   },
 ]);
 
+// After an update, an open tab still asks for pages of the old version. Loading the app again fixes it.
+window.addEventListener('vite:preloadError', () => window.location.reload());
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MotionConfig reducedMotion="user">
