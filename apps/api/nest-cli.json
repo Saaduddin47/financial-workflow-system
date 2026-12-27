@@ -1,7 +1,6 @@
 {
   "sourceRoot": "src",
   "compilerOptions": {
-    "tsConfigPath": "tsconfig.build.json",
-    "deleteOutDir": true
+    "tsConfigPath": "tsconfig.build.json"
   }
 }
