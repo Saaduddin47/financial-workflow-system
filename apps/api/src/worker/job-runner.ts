@@ -7,6 +7,7 @@ import {
 import { Queue, Worker } from 'bullmq';
 import { ApprovalFlow } from '../approvals/approval-flow.js';
 import { getEnv } from '../config/env.js';
+import { jobLastSuccess, jobRuns } from '../metrics/metrics.js';
 import { EmailSender } from '../notifications/email-sender.js';
 
 const QUEUE = 'maintenance';
@@ -51,7 +52,14 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       { connection, concurrency: Object.keys(this.jobs).length },
     );
     this.worker.on('error', (error) => this.logger.error(`Worker error: ${error.message}`));
-    this.worker.on('failed', (job, error) => this.logger.error(`${job?.name} failed`, error));
+    this.worker.on('completed', ({ name }) => {
+      jobRuns.inc({ job: name, result: 'success' });
+      jobLastSuccess.setToCurrentTime({ job: name });
+    });
+    this.worker.on('failed', (job, error) => {
+      jobRuns.inc({ job: job?.name ?? 'unknown', result: 'failure' });
+      this.logger.error(`${job?.name} failed`, error);
+    });
     this.logger.log(`Running ${Object.keys(this.jobs).join(', ')}`);
   }
 

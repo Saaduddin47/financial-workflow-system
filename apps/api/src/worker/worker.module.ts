@@ -4,9 +4,10 @@ import { AuditModule } from '../audit/audit.module.js';
 import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { JobRunner } from './job-runner.js';
+import { WorkerMetrics } from './worker-metrics.js';
 
 @Module({
   imports: [PrismaModule, AuditModule, ApprovalsModule, NotificationsModule],
-  providers: [JobRunner],
+  providers: [JobRunner, WorkerMetrics],
 })
 export class WorkerModule {}

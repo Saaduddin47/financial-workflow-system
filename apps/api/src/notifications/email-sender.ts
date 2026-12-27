@@ -5,7 +5,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { notificationLink } from './notifications.service.js';
 
 const BATCH = 20;
-const MAX_ATTEMPTS = 10;
+export const MAX_ATTEMPTS = 10;
 
 @Injectable()
 export class EmailSender implements OnModuleDestroy {

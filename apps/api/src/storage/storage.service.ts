@@ -13,19 +13,23 @@ import { getEnv } from '../config/env.js';
 
 const LINK_SECONDS = 60;
 
+function createClient(endpoint: string): S3Client {
+  const { S3_REGION, S3_ACCESS_KEY, S3_SECRET_KEY } = getEnv();
+  return new S3Client({
+    endpoint,
+    region: S3_REGION,
+    forcePathStyle: true,
+    credentials: { accessKeyId: S3_ACCESS_KEY, secretAccessKey: S3_SECRET_KEY },
+  });
+}
+
 /** Private document storage on any S3-compatible service. */
 @Injectable()
 export class StorageService implements OnModuleInit {
   private readonly bucket = getEnv().S3_BUCKET;
-  private readonly client = new S3Client({
-    endpoint: getEnv().S3_ENDPOINT,
-    region: getEnv().S3_REGION,
-    forcePathStyle: true,
-    credentials: {
-      accessKeyId: getEnv().S3_ACCESS_KEY,
-      secretAccessKey: getEnv().S3_SECRET_KEY,
-    },
-  });
+  private readonly client = createClient(getEnv().S3_ENDPOINT);
+  /** Only signs links. A signature is valid for one address, so it needs the public one. */
+  private readonly linkClient = createClient(getEnv().S3_PUBLIC_ENDPOINT ?? getEnv().S3_ENDPOINT);
 
   async onModuleInit(): Promise<void> {
     try {
@@ -57,7 +61,7 @@ export class StorageService implements OnModuleInit {
   /** Anyone holding the link can open the file until it expires, so check access first. */
   link(key: string, fileName: string, contentType: string): Promise<string> {
     return getSignedUrl(
-      this.client,
+      this.linkClient,
       new GetObjectCommand({
         Bucket: this.bucket,
         Key: key,
