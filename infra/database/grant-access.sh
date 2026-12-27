@@ -14,6 +14,10 @@ REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO finance_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO finance_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO finance_app;
+-- Covers tables of later migrations, where nothing runs this script again.
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO finance_app;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO finance_app;
 REVOKE UPDATE, DELETE ON "AuditLog" FROM finance_app;
 REVOKE ALL ON "_prisma_migrations" FROM finance_app;
 SQL
