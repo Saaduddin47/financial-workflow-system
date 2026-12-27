@@ -28,7 +28,7 @@ test('an expense goes from a receipt to a paid reimbursement and a report', asyn
 
   await test.step('the receipt opens in a new tab', async () => {
     const answered = employee.waitForResponse((response) => response.url().endsWith('/link'));
-    await employee.getByRole('button', { name: /receipt\.pdf/ }).click();
+    await employee.getByRole('button', { name: /^receipt\.pdf/ }).click();
     const { url: link } = (await (await answered).json()) as { url: string };
     const file = await employee.request.get(link);
     expect(file.status()).toBe(200);
