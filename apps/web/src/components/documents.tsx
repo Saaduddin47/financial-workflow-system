@@ -1,10 +1,11 @@
-import { DOCUMENT_TYPES, MAX_DOCUMENT_BYTES } from '@finance/shared';
+import { DOCUMENT_TYPES } from '@finance/shared';
 import { FileImage, FileText, LoaderCircle, UploadCloud } from 'lucide-react';
 import { type DragEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { openDocument } from '../api/documents';
 import { errorMessage } from '../lib/form';
 import { formatSize } from '../lib/format';
+import { UPLOAD_LIMIT_BYTES } from '../lib/upload-limit';
 
 export function DocumentButton({
   file,
@@ -51,8 +52,8 @@ export function DropZone({
     for (const file of chosen) {
       if (!(DOCUMENT_TYPES as readonly string[]).includes(file.type)) {
         toast.error(`${file.name}: use a PDF, JPEG or PNG file`);
-      } else if (file.size > MAX_DOCUMENT_BYTES) {
-        toast.error(`${file.name}: files can be up to ${formatSize(MAX_DOCUMENT_BYTES)}`);
+      } else if (file.size > UPLOAD_LIMIT_BYTES) {
+        toast.error(`${file.name}: files can be up to ${formatSize(UPLOAD_LIMIT_BYTES)}`);
       } else {
         await onFile(file).catch((error: unknown) =>
           toast.error(`${file.name}: ${errorMessage(error)}`),
@@ -92,7 +93,7 @@ export function DropZone({
         {pending ? 'Uploading…' : label}
       </span>
       <span className="mt-1 text-xs text-ink-600">
-        PDF, JPEG or PNG, up to {formatSize(MAX_DOCUMENT_BYTES)}
+        PDF, JPEG or PNG, up to {formatSize(UPLOAD_LIMIT_BYTES)}
         {multiple && ' each'}
       </span>
       <input
