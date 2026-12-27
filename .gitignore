@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+build/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Generated code
+apps/api/src/generated/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Local data
+/uploads/
+/backups/
+*.dump
+
+# Test output
+playwright-report/
+test-results/
+
+# Logs
+logs/
+*.log
+
+# Editor and OS
+.vscode/
+.idea/
+.cursor/
+.DS_Store
+Thumbs.db
