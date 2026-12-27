@@ -1,97 +1,106 @@
-import type { Role } from '@finance/shared';
-import { House, LogOut, type LucideIcon } from 'lucide-react';
+import * as Dialog from '@radix-ui/react-dialog';
+import { Menu, RefreshCw, ServerOff, X } from 'lucide-react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useState } from 'react';
-import { Navigate, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
-import { ROLE_LABELS } from '../lib/labels';
-
-interface NavItem {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  /** Omit to show the link to everyone. The API enforces access either way. */
-  roles?: Role[];
-}
-
-const NAV_ITEMS: NavItem[] = [{ to: '/', label: 'Home', icon: House }];
+import { Aurora } from '../components/Aurora';
+import { Logo } from '../components/Logo';
+import { Sidebar } from './Sidebar';
 
 export function AppLayout() {
-  const { state, signOut, retry } = useAuth();
+  const { state, retry } = useAuth();
   const location = useLocation();
-  const [signOutFailed, setSignOutFailed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  if (state.status === 'loading') {
-    return (
-      <p role="status" className="p-8 text-sm text-slate-600">
-        Loading…
-      </p>
-    );
-  }
+  if (state.status === 'loading') return <LoadingScreen />;
   if (state.status === 'unavailable') {
     return (
-      <div role="alert" className="p-8 text-sm">
-        <p>The server cannot be reached right now.</p>
-        <button className="btn-secondary mt-4" type="button" onClick={retry}>
-          Try again
-        </button>
-      </div>
+      <main className="flex min-h-dvh items-center justify-center p-6">
+        <div role="alert" className="card max-w-sm text-center">
+          <ServerOff aria-hidden size={32} className="mx-auto text-coral-500" />
+          <h1 className="mt-4 text-lg font-bold">The server cannot be reached</h1>
+          <p className="mt-1 text-sm text-ink-600">Check your connection, then try again.</p>
+          <button className="btn-primary mt-6" type="button" onClick={retry}>
+            <RefreshCw aria-hidden size={16} />
+            Try again
+          </button>
+        </div>
+      </main>
     );
   }
   if (state.status === 'signedOut') {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   }
 
-  const { user } = state;
-  const items = NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user.role));
-
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[14rem_1fr]">
-      <aside className="border-b border-slate-200 bg-white p-4 md:border-r md:border-b-0">
-        <p className="px-3 text-sm font-semibold text-teal-800">Financial Workflow</p>
-        <nav aria-label="Main" className="mt-4 flex flex-wrap gap-1 md:flex-col">
-          {items.map(({ to, label, icon: Icon }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={to === '/'}
-              className={({ isActive }) =>
-                `flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium ${
-                  isActive ? 'bg-teal-50 text-teal-800' : 'text-slate-600 hover:bg-slate-100'
-                }`
-              }
-            >
-              <Icon aria-hidden size={16} />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+    <div className="min-h-dvh lg:pl-72">
+      <aside className="surface-ink fixed inset-y-0 left-0 hidden w-72 lg:block">
+        <Aurora />
+        <Sidebar user={state.user} />
       </aside>
-      <div>
-        <header className="flex items-center justify-end gap-4 border-b border-slate-200 bg-white px-6 py-3">
-          {signOutFailed && (
-            <p role="alert" className="text-sm text-red-700">
-              Sign out failed. Try again.
-            </p>
-          )}
-          <p className="text-right text-sm">
-            <span className="block font-medium">{user.fullName}</span>
-            <span className="block text-xs text-slate-600">{ROLE_LABELS[user.role]}</span>
-          </p>
-          <button
-            className="btn-secondary"
-            type="button"
-            onClick={() => {
-              setSignOutFailed(false);
-              signOut().catch(() => setSignOutFailed(true));
-            }}
+
+      <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
+        <header className="surface-ink sticky top-0 z-30 flex items-center justify-between px-4 py-3 lg:hidden">
+          <Logo />
+          <Dialog.Trigger
+            aria-label="Open menu"
+            className="flex size-11 items-center justify-center rounded-xl hover:bg-white/10"
           >
-            <LogOut aria-hidden size={16} />
-            Sign out
-          </button>
+            <Menu aria-hidden size={22} />
+          </Dialog.Trigger>
         </header>
-        <main className="p-6">
-          <Outlet />
-        </main>
+        <AnimatePresence>
+          {menuOpen && (
+            <Dialog.Portal forceMount>
+              <Dialog.Overlay asChild forceMount>
+                <motion.div
+                  className="fixed inset-0 z-40 bg-ink-950/60 backdrop-blur-sm lg:hidden"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                />
+              </Dialog.Overlay>
+              <Dialog.Content asChild forceMount aria-describedby={undefined}>
+                <motion.div
+                  className="surface-ink fixed inset-y-0 left-0 z-50 w-80 max-w-[88vw] lg:hidden"
+                  initial={{ x: '-100%' }}
+                  animate={{ x: 0 }}
+                  exit={{ x: '-100%' }}
+                  transition={{ type: 'spring', stiffness: 380, damping: 38 }}
+                >
+                  <Dialog.Title className="sr-only">Menu</Dialog.Title>
+                  <Aurora />
+                  <Sidebar user={state.user} onNavigate={() => setMenuOpen(false)} />
+                  <Dialog.Close
+                    aria-label="Close menu"
+                    className="absolute top-6 right-3 flex size-11 items-center justify-center rounded-xl hover:bg-white/10"
+                  >
+                    <X aria-hidden size={20} />
+                  </Dialog.Close>
+                </motion.div>
+              </Dialog.Content>
+            </Dialog.Portal>
+          )}
+        </AnimatePresence>
+      </Dialog.Root>
+
+      <main key={location.pathname} className="mx-auto max-w-7xl animate-enter p-4 sm:p-6 lg:p-8">
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+function LoadingScreen() {
+  return (
+    <div role="status" className="min-h-dvh p-4 sm:p-6 lg:p-8 lg:pl-80">
+      <span className="sr-only">Loading…</span>
+      <div className="skeleton h-44 rounded-3xl" />
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((key) => (
+          <div key={key} className="skeleton h-28 rounded-2xl" />
+        ))}
       </div>
     </div>
   );

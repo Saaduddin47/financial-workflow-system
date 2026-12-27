@@ -1,0 +1,83 @@
+import type { SessionUser } from '@finance/shared';
+import { LogOut } from 'lucide-react';
+import { motion } from 'motion/react';
+import { useId } from 'react';
+import { NavLink } from 'react-router-dom';
+import { toast } from 'sonner';
+import { useAuth } from '../auth/auth-context';
+import { Avatar } from '../components/Avatar';
+import { Logo } from '../components/Logo';
+import { ROLE_LABELS } from '../lib/labels';
+import { NAV_ITEMS } from './nav-items';
+
+interface SidebarProps {
+  user: SessionUser;
+  onNavigate?: () => void;
+}
+
+/** Shared by the fixed desktop sidebar and the mobile drawer. */
+export function Sidebar({ user, onNavigate }: SidebarProps) {
+  const { signOut } = useAuth();
+  // Keeps the sliding highlight separate when both copies are on the page.
+  const highlightId = useId();
+  const items = NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user.role));
+
+  return (
+    <div className="flex h-full flex-col p-4">
+      <div className="px-2 py-3">
+        <Logo />
+      </div>
+      <nav aria-label="Main" className="mt-6 flex-1 space-y-1 overflow-y-auto">
+        {items.map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === '/'}
+            onClick={onNavigate}
+            className={({ isActive }) =>
+              `group relative flex min-h-11 items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
+                isActive ? 'text-ink-950' : 'text-white/80 hover:bg-white/10 hover:text-white'
+              }`
+            }
+          >
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <motion.span
+                    layoutId={highlightId}
+                    className="absolute inset-0 rounded-xl bg-linear-to-r from-peacock-400 to-marigold-400"
+                    transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                  />
+                )}
+                <Icon
+                  aria-hidden
+                  size={19}
+                  className="relative transition-transform group-hover:scale-110"
+                />
+                <span className="relative">{label}</span>
+              </>
+            )}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
+        <Avatar name={user.fullName} />
+        <p className="min-w-0 flex-1 text-sm">
+          <span className="block truncate font-semibold">{user.fullName}</span>
+          <span className="block truncate text-xs text-white/70">{ROLE_LABELS[user.role]}</span>
+        </p>
+        <button
+          type="button"
+          aria-label="Sign out"
+          title="Sign out"
+          className="flex size-11 shrink-0 items-center justify-center rounded-xl text-white/80 transition hover:bg-white/10 hover:text-white"
+          onClick={() => {
+            signOut().catch(() => toast.error('Sign out failed. Please try again.'));
+          }}
+        >
+          <LogOut aria-hidden size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
