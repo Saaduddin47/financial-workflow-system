@@ -2,6 +2,10 @@
 
 A web platform for employee expenses, invoice processing, multilevel approvals, department budgets and reimbursements.
 
+**Live demo:** https://financial-workflow-system.vercel.app (see [Live demo on Vercel](#live-demo-on-vercel) for the accounts)
+
+**Full documentation:** [Word](docs/Financial-Workflow-System-Documentation.docx) or [PDF](docs/Financial-Workflow-System-Documentation.pdf)
+
 ## What it does
 
 - **People:** employees, departments, reporting lines and profiles, with access based on role.
@@ -31,7 +35,7 @@ The app records payments but does not move money.
 
 ## Local setup
 
-Requires Node.js 22.12 or later and Docker.
+Requires Node.js 22 (22.12 or later) and Docker.
 
 1. Copy `.env.example` to `.env`.
 2. Run `npm install`.
@@ -43,7 +47,7 @@ Requires Node.js 22.12 or later and Docker.
 
 Emails are not delivered to anyone. Read them at http://localhost:8025.
 
-All demo people are fictional, and their password is for local use only.
+All demo people are fictional. Their password is public, so never use it for real accounts.
 
 Stored documents are encrypted with `S3_ENCRYPTION_KEY`. They cannot be read again if that key is lost or changed.
 
@@ -109,6 +113,32 @@ This setup is for one machine and only answers on that machine. To open it to ot
 - Put a proxy with HTTPS in front of the web app and the document storage, and set `WEB_ORIGIN` and `DOCUMENTS_ORIGIN` to the public addresses.
 - Let `apps/web/nginx.conf` trust that proxy for visitor addresses. Otherwise everyone shares one sign-in limit, and the audit trail shows the proxy's address.
 - Enter a real mail server in the settings and remove `mailbox` from `COMPOSE_PROFILES`. Until then, Mailpit catches all email. Set `ALERT_REQUIRE_TLS=true` as well.
+
+## Live demo on Vercel
+
+https://financial-workflow-system.vercel.app is open to everyone. Sign in with any demo account from step 7 above, or as `director@finance.example`, with the password `Local-Demo-Only-1`. Anyone can change its data, so never enter real information.
+
+Every push to `main` updates the database tables and then replaces the live version. `vercel.json` describes the setup:
+
+- The website and the API are two services in one project, on one address.
+- PostgreSQL is hosted by Neon. The app signs in with an account that cannot change tables or edit the audit trail.
+- Documents are kept in a private Vercel Blob store and open through links that last 60 seconds. Vercel limits uploads to 4 MB.
+- A schedule calls `/api/jobs/run` every hour to escalate overdue approvals and send waiting emails. There is no Redis.
+- Emails are off until `SMTP_HOST` is set. Notifications in the app still work.
+- Sign-in limits are counted by each running copy of the API, so they are less strict than in Docker.
+
+| Setting                                      | Purpose                                                     |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `NEON_*`, `BLOB_READ_WRITE_TOKEN`            | Added by Vercel when the database and storage are connected |
+| `DATABASE_URL`                               | The restricted account that `grant-access.sh` creates       |
+| `JWT_ACCESS_SECRET`, `CRON_SECRET`           | Random secrets for sign-in and the schedule                 |
+| `WEB_ORIGIN`                                 | The public address                                          |
+| `DOCUMENT_STORAGE=vercel-blob`               | Keeps documents in Vercel Blob instead of S3                |
+| `TRUSTED_PROXIES=1`                          | Reads visitor addresses from Vercel's proxy                 |
+| `MAIL_FROM`, `LOGIN_ATTEMPTS_PER_MINUTE`     | Email sender and sign-in limit                              |
+| `NODE_OPTIONS=--experimental-require-module` | Lets Vercel's launcher load NestJS 12                       |
+
+To go back to an earlier version, use **Instant Rollback** on the project's page. It does not change the data.
 
 ## Continuous integration
 
