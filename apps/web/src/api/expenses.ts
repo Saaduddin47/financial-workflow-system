@@ -62,11 +62,12 @@ export function useExpenseMutation<Input, Result>(mutationFn: (input: Input) => 
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: [KEY] }),
-        queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_KEY] }),
-      ]),
+    onSettled: () => {
+      // Not awaited. The refresh can remove the button that was pressed, and its success or error
+      // message would then never be shown.
+      void queryClient.invalidateQueries({ queryKey: [KEY] });
+      void queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_KEY] });
+    },
   });
 }
 
