@@ -1,4 +1,4 @@
-import type { LoginInput } from '@finance/shared';
+import type { LoginInput, SessionUser } from '@finance/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { login, logout, refreshSession, setSessionExpiredHandler } from '../api/client';
@@ -37,6 +37,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut: async () => {
         await logout();
         endSession();
+      },
+      updateUser: (changes: Partial<SessionUser>) => {
+        setState((current) =>
+          current.status === 'signedIn'
+            ? { ...current, user: { ...current.user, ...changes } }
+            : current,
+        );
       },
       retry: () => {
         setState({ status: 'loading' });

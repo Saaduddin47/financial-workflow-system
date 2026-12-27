@@ -11,6 +11,7 @@ export interface AuthContextValue {
   state: AuthState;
   signIn: (input: LoginInput) => Promise<void>;
   signOut: () => Promise<void>;
+  updateUser: (changes: Partial<SessionUser>) => void;
   retry: () => void;
 }
 
