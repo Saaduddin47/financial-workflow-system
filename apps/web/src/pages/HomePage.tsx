@@ -1,6 +1,11 @@
+import { ArrowRight, Building2, UserRoundCheck, UserRoundX, Users, Waypoints } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { useDepartments, useEmployees, usePeopleSummary, useProfile } from '../api/people';
 import { useCurrentUser } from '../auth/auth-context';
 import { Aurora } from '../components/Aurora';
 import { Avatar } from '../components/Avatar';
+import { BarList, DonutChart, StatCard } from '../components/charts';
+import { EmptyState, ErrorState } from '../components/feedback';
 import { RoleBadge } from '../components/RoleBadge';
 
 function greeting(hour: number): string {
@@ -14,7 +19,7 @@ export function HomePage() {
   const today = new Intl.DateTimeFormat('en-IN', { dateStyle: 'full' }).format(now);
 
   return (
-    <>
+    <div className="space-y-6">
       <section className="surface-ink rounded-3xl p-6 shadow-lift sm:p-8">
         <Aurora />
         <p className="text-sm font-medium text-peacock-200">{today}</p>
@@ -22,8 +27,146 @@ export function HomePage() {
           {greeting(now.getHours())}, {user.fullName.split(' ')[0]}
         </h1>
       </section>
+      {(user.role === 'ADMIN' || user.role === 'FINANCE') && <OrganisationOverview />}
+      {user.role === 'MANAGER' && <TeamOverview />}
+      <ProfileCard />
+    </div>
+  );
+}
 
-      <section className="card mt-6 flex flex-wrap items-center gap-5">
+function OrganisationOverview() {
+  const summary = usePeopleSummary();
+  const departments = useDepartments();
+
+  if (summary.isError || departments.isError) {
+    return (
+      <div className="card">
+        <ErrorState
+          error={summary.error ?? departments.error}
+          onRetry={() => {
+            void summary.refetch();
+            void departments.refetch();
+          }}
+        />
+      </div>
+    );
+  }
+  if (!summary.data || !departments.data) return <OverviewSkeleton />;
+
+  const { active, inactive, withoutManager, byRole } = summary.data;
+  const open = departments.data.filter((department) => department.isActive);
+
+  return (
+    <>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard icon={UserRoundCheck} label="Active people" value={active} tone="peacock" />
+        <StatCard icon={Building2} label="Open departments" value={open.length} tone="marigold" />
+        <StatCard icon={Waypoints} label="Without a manager" value={withoutManager} tone="plum" />
+        <StatCard icon={UserRoundX} label="Inactive accounts" value={inactive} tone="coral" />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card">
+          <h2 className="font-bold">People by role</h2>
+          <div className="mt-5">
+            <DonutChart
+              caption="active"
+              slices={[
+                { label: 'Employees', value: byRole.EMPLOYEE, color: '#2cc5b4' },
+                { label: 'Managers', value: byRole.MANAGER, color: '#ffb42e' },
+                { label: 'Finance', value: byRole.FINANCE, color: '#b04fae' },
+                { label: 'Administrators', value: byRole.ADMIN, color: '#ff6b57' },
+              ]}
+            />
+          </div>
+        </section>
+        <section className="card">
+          <h2 className="font-bold">People by department</h2>
+          <div className="mt-5">
+            {open.length ? (
+              <BarList
+                items={open.map(({ id, name, memberCount }) => ({
+                  id,
+                  label: name,
+                  value: memberCount,
+                }))}
+              />
+            ) : (
+              <EmptyState
+                icon={Building2}
+                title="No open departments"
+                text="Departments appear here once an administrator adds them."
+              />
+            )}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function TeamOverview() {
+  const team = useEmployees({ status: 'active', pageSize: 6 });
+
+  return (
+    <section className="card">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="font-bold">Your team{team.data ? ` (${team.data.total})` : ''}</h2>
+        <Link
+          to="/people"
+          className="group flex min-h-11 items-center gap-1.5 text-sm font-semibold text-peacock-700"
+        >
+          View everyone
+          <ArrowRight
+            aria-hidden
+            size={16}
+            className="transition-transform group-hover:translate-x-1"
+          />
+        </Link>
+      </div>
+      {team.isError ? (
+        <ErrorState error={team.error} onRetry={() => void team.refetch()} />
+      ) : !team.data ? (
+        <div className="skeleton mt-4 h-24" />
+      ) : team.data.total === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nobody reports to you yet"
+          text="An administrator can assign people to your team."
+        />
+      ) : (
+        <ul className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {team.data.items.map((person) => (
+            <li
+              key={person.id}
+              className="flex items-center gap-3 rounded-xl border border-ink-100 p-3 transition hover:border-peacock-400 hover:bg-peacock-50"
+            >
+              <Avatar name={person.fullName} />
+              <span className="min-w-0 text-sm">
+                <span className="block truncate font-semibold">{person.fullName}</span>
+                <span className="block truncate text-ink-600">
+                  {person.jobTitle ?? person.employeeCode}
+                </span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ProfileCard() {
+  const user = useCurrentUser();
+  const profile = useProfile();
+  const details = [
+    ['Department', profile.data?.department?.name],
+    ['Reports to', profile.data?.manager?.fullName],
+    ['Job title', profile.data?.jobTitle],
+  ];
+
+  return (
+    <section className="card">
+      <div className="flex flex-wrap items-center gap-4">
         <Avatar name={user.fullName} size="lg" />
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-bold">{user.fullName}</h2>
@@ -32,7 +175,34 @@ export function HomePage() {
           </p>
         </div>
         <RoleBadge role={user.role} />
-      </section>
-    </>
+      </div>
+      {profile.data && (
+        <dl className="mt-5 grid gap-4 border-t border-ink-100 pt-5 text-sm sm:grid-cols-3">
+          {details.map(([label, value]) => (
+            <div key={label}>
+              <dt className="text-ink-600">{label}</dt>
+              <dd className="mt-0.5 font-semibold">{value ?? 'Not set'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+    </section>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <div role="status" className="space-y-6">
+      <span className="sr-only">Loading…</span>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[0, 1, 2, 3].map((key) => (
+          <div key={key} className="skeleton h-40 rounded-2xl" />
+        ))}
+      </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="skeleton h-64 rounded-2xl" />
+        <div className="skeleton h-64 rounded-2xl" />
+      </div>
+    </div>
   );
 }
