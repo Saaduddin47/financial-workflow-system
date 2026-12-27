@@ -22,18 +22,20 @@ import {
 } from '@finance/shared';
 import { actionableBy, ApprovalFlow } from '../approvals/approval-flow.js';
 import { AuditService } from '../audit/audit.service.js';
+import { formatReference, fromDateText, parseReference, toDateText } from '../common/reference.js';
 import { withUniqueConflict } from '../common/unique-conflict.js';
+import { cleanFileName, type UploadedDocument } from '../common/upload.js';
+import { paymentInfoSelect, toPaymentInfo } from '../finance/payment-format.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { teamIds } from '../people/employees.service.js';
 import { type DbClient, PrismaService } from '../prisma/prisma.service.js';
 import { StorageService } from '../storage/storage.service.js';
 import { detectDocumentType } from './document-type.js';
 import { ExpenseChecks, invoiceKey } from './expense-checks.js';
-import { formatNumber, listSelect, toDateText, toListFields } from './expense-format.js';
+import { formatNumber, listSelect, toListFields } from './expense-format.js';
 import { type Finding, periodRange } from './policy-rules.js';
 
 const SUBMISSION_LOCK_ID = 420_002;
-const MAX_INT = 2_147_483_647;
 
 const detailSelect = {
   ...listSelect,
@@ -52,6 +54,8 @@ const detailSelect = {
     orderBy: [{ effect: 'asc' }, { createdAt: 'asc' }],
   },
   submissionNote: true,
+  payment: { select: paymentInfoSelect },
+  invoice: { select: { id: true, number: true } },
   approvalSteps: {
     select: {
       id: true,
@@ -72,11 +76,6 @@ const detailSelect = {
 
 type DetailRow = Prisma.ExpenseGetPayload<{ select: typeof detailSelect }>;
 
-export interface UploadedDocument {
-  name: string;
-  content: Buffer;
-}
-
 @Injectable()
 export class ExpensesService {
   private readonly logger = new Logger(ExpensesService.name);
@@ -90,14 +89,15 @@ export class ExpensesService {
   ) {}
 
   async list(query: ExpenseQuery, viewer: SessionUser): Promise<Page<ExpenseListItem>> {
-    const { scope, search, status, categoryId, page, pageSize } = query;
-    const number = parseNumber(search);
+    const { scope, search, status, paymentStatus, categoryId, page, pageSize } = query;
+    const number = parseReference('EXP', search);
     const where: Prisma.ExpenseWhereInput = {
       AND: [
         scope === 'mine'
           ? { submitterId: viewer.id }
           : { AND: [await this.visibleTo(viewer), { submitterId: { not: viewer.id } }] },
         { status, categoryId },
+        paymentStatus ? { payment: { status: paymentStatus } } : {},
         search
           ? {
               OR: [
@@ -128,7 +128,7 @@ export class ExpensesService {
   }
 
   async summary(viewer: SessionUser): Promise<ExpenseSummary> {
-    const month = periodRange(new Date(`${companyToday()}T00:00:00Z`), 'MONTH');
+    const month = periodRange(fromDateText(companyToday()), 'MONTH');
     const [counts, groups, categories] = await Promise.all([
       this.prisma.expense.groupBy({
         by: ['status'],
@@ -428,6 +428,11 @@ export class ExpensesService {
         comment: step.comment,
       })),
       decisionStepId: decisionStep?.id ?? null,
+      payment: row.payment ? toPaymentInfo(row.payment) : null,
+      matchedInvoice:
+        row.invoice && (viewer.role === 'ADMIN' || viewer.role === 'FINANCE')
+          ? { id: row.invoice.id, number: formatReference('INV', row.invoice.number) }
+          : null,
     };
   }
 
@@ -490,7 +495,7 @@ async function assertCategory(tx: DbClient, id: string): Promise<void> {
 function toColumns(input: ExpenseInput) {
   return {
     ...input,
-    expenseDate: new Date(`${input.expenseDate}T00:00:00Z`),
+    expenseDate: fromDateText(input.expenseDate),
     invoiceKey: invoiceKey(input.merchant, input.invoiceNumber),
   };
 }
@@ -506,20 +511,4 @@ function snapshot(row: DetailRow): Prisma.InputJsonObject {
     description: row.description,
     documents: row.documents.map((document) => document.sha256),
   };
-}
-
-/** Reads "EXP-000042", "exp42" or "42". */
-function parseNumber(search: string | undefined): number | null {
-  const digits = /^(?:exp-?)?(\d{1,10})$/i.exec(search ?? '')?.[1];
-  const number = Number(digits ?? 0);
-  return number > 0 && number <= MAX_INT ? number : null;
-}
-
-function cleanFileName(name: string): string {
-  return (
-    name
-      .replace(/[\p{Cc}/\\]/gu, '')
-      .trim()
-      .slice(-150) || 'document'
-  );
 }

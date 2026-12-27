@@ -17,6 +17,7 @@ export const NOTIFICATION_TYPES = [
   'INFO_REQUESTED',
   'EXPENSE_APPROVED',
   'EXPENSE_REJECTED',
+  'EXPENSE_PAID',
 ] as const;
 
 const reasonSchema = z.string().trim().min(5, 'Explain in at least 5 characters').max(500);

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { companyToday } from '@finance/shared';
+import { formatReference } from '../common/reference.js';
 import { Prisma, type Role } from '../generated/prisma/client.js';
 import type { DbClient } from '../prisma/prisma.service.js';
 import { evaluateRules, type Finding, periodRange } from './policy-rules.js';
@@ -35,6 +36,7 @@ export class ExpenseChecks {
     return [
       ...(await this.checkPolicies(db, expense, role)),
       ...(await this.findDuplicates(db, expense)),
+      ...(await this.findVendorInvoices(db, expense)),
     ];
   }
 
@@ -78,6 +80,28 @@ export class ExpenseChecks {
       documentCount: expense.documents.length,
       spentByRule,
     });
+  }
+
+  /** Catches bills that the company also received directly from the vendor. */
+  private async findVendorInvoices(db: DbClient, expense: CheckedExpense): Promise<Finding[]> {
+    const [merchantKey, numberKey] = expense.invoiceKey?.split('|') ?? [];
+    if (!numberKey) return [];
+    const invoices = await db.invoice.findMany({
+      where: {
+        numberKey,
+        status: { not: 'REJECTED' },
+        OR: [{ vendor: { nameKey: merchantKey } }, { amount: expense.amount }],
+      },
+      include: { payment: true },
+      orderBy: { number: 'asc' },
+    });
+    if (invoices.some(({ payment }) => payment && payment.status !== 'READY')) {
+      return [{ effect: 'BLOCK', message: 'The company is already paying this invoice directly' }];
+    }
+    return invoices.slice(0, 1).map(({ number }) => ({
+      effect: 'FLAG',
+      message: `The company also received this invoice directly (${formatReference('INV', number)}), so check that it is not paid twice`,
+    }));
   }
 
   private async findDuplicates(db: DbClient, expense: CheckedExpense): Promise<Finding[]> {

@@ -11,7 +11,7 @@ const codeSchema = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9-]{2,20}$/, 'Use 2 to 20 letters, numbers or hyphens');
-const phoneSchema = z
+export const phoneSchema = z
   .string()
   .trim()
   .regex(/^\+?[\d\s()-]{7,20}$/, 'Enter a valid phone number')

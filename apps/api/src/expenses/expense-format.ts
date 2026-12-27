@@ -1,4 +1,5 @@
 import type { ExpenseListItem } from '@finance/shared';
+import { formatReference, toDateText } from '../common/reference.js';
 import type { Prisma } from '../generated/prisma/client.js';
 
 export const listSelect = {
@@ -11,6 +12,7 @@ export const listSelect = {
   submittedAt: true,
   category: { select: { id: true, name: true } },
   submitter: { select: { id: true, fullName: true } },
+  payment: { select: { status: true } },
 } satisfies Prisma.ExpenseSelect;
 
 type ListRow = Prisma.ExpenseGetPayload<{ select: typeof listSelect }>;
@@ -23,6 +25,7 @@ export function toListFields(row: ListRow): Omit<ExpenseListItem, 'documentCount
     amount: row.amount.toFixed(2),
     expenseDate: toDateText(row.expenseDate),
     status: row.status,
+    paymentStatus: row.payment?.status ?? null,
     submittedAt: row.submittedAt?.toISOString() ?? null,
     category: row.category,
     submitter: row.submitter,
@@ -30,9 +33,5 @@ export function toListFields(row: ListRow): Omit<ExpenseListItem, 'documentCount
 }
 
 export function formatNumber(number: number): string {
-  return `EXP-${String(number).padStart(6, '0')}`;
-}
-
-export function toDateText(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return formatReference('EXP', number);
 }

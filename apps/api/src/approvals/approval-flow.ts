@@ -273,6 +273,7 @@ export class ApprovalFlow {
       });
       if (!step) {
         await tx.expense.update({ where: { id: expense.id }, data: { status: 'APPROVED' } });
+        await tx.payment.create({ data: { expenseId: expense.id, amount: expense.amount } });
         await this.notifications.send(tx, [expense.submitterId], {
           type: 'EXPENSE_APPROVED',
           title: `${formatNumber(expense.number)} was approved`,

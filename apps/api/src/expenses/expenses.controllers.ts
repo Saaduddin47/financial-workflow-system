@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -11,9 +10,7 @@ import {
   Put,
   Query,
   UploadedFile,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import {
   type CategoryInput,
   categoryInputSchema,
@@ -21,7 +18,6 @@ import {
   expenseInputSchema,
   type ExpenseQuery,
   expenseQuerySchema,
-  MAX_DOCUMENT_BYTES,
   type PolicyRuleInput,
   policyRuleInputSchema,
   type SessionUser,
@@ -29,6 +25,7 @@ import {
   submitExpenseSchema,
 } from '@finance/shared';
 import { CurrentUser, Roles } from '../auth/auth.decorators.js';
+import { AcceptDocument, type RawUpload, toUploadedDocument } from '../common/upload.js';
 import { ZodValidationPipe } from '../common/zod-validation.pipe.js';
 import { ExpensesService } from './expenses.service.js';
 import { PoliciesService } from './policies.service.js';
@@ -95,16 +92,13 @@ export class ExpensesController {
   }
 
   @Post(':id/documents')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_DOCUMENT_BYTES, files: 1 } }))
+  @AcceptDocument()
   addDocument(
     @Param('id', ParseUUIDPipe) id: string,
-    @UploadedFile() file: { originalname: string; buffer: Buffer } | undefined,
+    @UploadedFile() file: RawUpload,
     @CurrentUser() user: SessionUser,
   ) {
-    if (!file) throw new BadRequestException('Choose a file to upload');
-    // Browsers send the name as UTF-8, but the parser reads it as Latin-1.
-    const name = Buffer.from(file.originalname, 'latin1').toString('utf8');
-    return this.expenses.addDocument(id, { name, content: file.buffer }, user);
+    return this.expenses.addDocument(id, toUploadedDocument(file), user);
   }
 
   @Delete(':id/documents/:documentId')

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ApprovalStep } from './approvals.js';
+import type { PaymentInfo, PaymentStatus } from './finance.js';
 import { type Role, roleSchema } from './roles.js';
 
 /** Decides what "today" means, whatever time zone the server or browser uses. */
@@ -48,11 +49,11 @@ export const amountTextSchema = z
   .string()
   .trim()
   .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount such as 1250 or 1250.50');
-const amountSchema = amountTextSchema.refine(
+export const positiveAmountSchema = amountTextSchema.refine(
   (value) => Number(value) > 0,
   'Enter an amount above zero',
 );
-const expenseDateSchema = z.iso
+export const pastDateSchema = z.iso
   .date('Enter a valid date')
   .refine((value) => value >= '2000-01-01', 'Enter a valid date')
   .refine((value) => value <= companyToday(), 'The date cannot be in the future');
@@ -61,8 +62,8 @@ export const expenseInputSchema = z.object({
   categoryId: z.uuid('Choose a category'),
   merchant: z.string().trim().min(2, 'Enter at least 2 characters').max(120),
   invoiceNumber: z.string().trim().min(1).max(60).nullable(),
-  amount: amountSchema,
-  expenseDate: expenseDateSchema,
+  amount: positiveAmountSchema,
+  expenseDate: pastDateSchema,
   description: z.string().trim().min(5, 'Say briefly what this was for').max(1000),
 });
 
@@ -76,6 +77,8 @@ export const expenseQuerySchema = z.object({
   scope: z.enum(['mine', 'others']).default('mine'),
   search: z.string().trim().max(100).optional(),
   status: z.enum(EXPENSE_STATUSES).optional(),
+  /** Only approved expenses have a payment. */
+  paymentStatus: z.enum(['READY', 'AUTHORIZED', 'PAID']).optional(),
   categoryId: z.uuid().optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
@@ -95,18 +98,18 @@ const ruleFields = {
 };
 
 export const policyRuleInputSchema = z.discriminatedUnion('type', [
-  z.object({ ...ruleFields, type: z.literal('MAX_AMOUNT'), amount: amountSchema }),
+  z.object({ ...ruleFields, type: z.literal('MAX_AMOUNT'), amount: positiveAmountSchema }),
   z.object({
     ...ruleFields,
     type: z.literal('PERIOD_LIMIT'),
-    amount: amountSchema,
+    amount: positiveAmountSchema,
     period: z.enum(POLICY_PERIODS),
   }),
   /** Without an amount, every matching expense needs a document. */
   z.object({
     ...ruleFields,
     type: z.literal('RECEIPT_REQUIRED'),
-    amount: amountSchema.nullable(),
+    amount: positiveAmountSchema.nullable(),
   }),
   z.object({
     ...ruleFields,
@@ -153,6 +156,8 @@ export interface ExpenseListItem {
   amount: string;
   expenseDate: string;
   status: ExpenseStatus;
+  /** Set once the expense is approved. */
+  paymentStatus: PaymentStatus | null;
   submittedAt: string | null;
   category: { id: string; name: string };
   submitter: { id: string; fullName: string };
@@ -185,6 +190,9 @@ export interface ExpenseDetail extends Omit<ExpenseListItem, 'documentCount' | '
   approvalSteps: ApprovalStep[];
   /** Set when the viewer is the one who should decide now. */
   decisionStepId: string | null;
+  payment: PaymentInfo | null;
+  /** A vendor invoice for the same purchase. Shown to finance and administrators only. */
+  matchedInvoice: { id: string; number: string } | null;
 }
 
 export interface ExpenseSummary {
