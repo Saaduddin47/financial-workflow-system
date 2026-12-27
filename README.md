@@ -18,9 +18,10 @@ A web platform for employee expenses, invoice processing, multilevel approvals, 
 - **Budgets:** finance sets monthly, quarterly and yearly budgets for each department, by calendar year. Approved expenses and verified invoices count from the moment of approval, on the date of the expense or invoice. Paid, approved and in-review amounts are shown separately.
 - **Budget alerts:** finance and the department's managers are told when a budget reaches its warning level (80% unless changed) and when it is used up. Reviewers see the effect on the budget before they decide. Going over a budget never blocks an approval.
 - **Notifications:** people are told in the app and by email when they need to act, a decision is made, an expense is paid or a budget runs low.
-- **Audit log:** every change is recorded, and the database rejects edits to past entries.
+- **Dashboard and reports:** finance and managers see department spending over the last twelve months. There are reports by employee, department, invoice, reimbursement and budget for any period, with PDF and Excel exports. Managers only see their own people and departments.
+- **Audit trail:** every change is recorded, and the database rejects edits to past entries. Finance can search the financial history, and only administrators see accounts, sign-ins and IP addresses. The contents of private drafts stay hidden. Every export is recorded too.
 
-The app records payments but does not move money. Reports are not built yet.
+The app records payments but does not move money.
 
 ## Stack
 
