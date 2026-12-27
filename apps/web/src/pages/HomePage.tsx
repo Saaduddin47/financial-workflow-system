@@ -1,5 +1,15 @@
-import { ArrowRight, Building2, UserRoundCheck, UserRoundX, Users, Waypoints } from 'lucide-react';
+import { formatMoney } from '@finance/shared';
+import {
+  ArrowRight,
+  Building2,
+  ReceiptText,
+  UserRoundCheck,
+  UserRoundX,
+  Users,
+  Waypoints,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useExpenseSummary } from '../api/expenses';
 import { useDepartments, useEmployees, usePeopleSummary, useProfile } from '../api/people';
 import { useCurrentUser } from '../auth/auth-context';
 import { Aurora } from '../components/Aurora';
@@ -27,10 +37,72 @@ export function HomePage() {
           {greeting(now.getHours())}, {user.fullName.split(' ')[0]}
         </h1>
       </section>
+      <ExpenseOverview />
       {(user.role === 'ADMIN' || user.role === 'FINANCE') && <OrganisationOverview />}
       {user.role === 'MANAGER' && <TeamOverview />}
       <ProfileCard />
     </div>
+  );
+}
+
+function ExpenseOverview() {
+  const summary = useExpenseSummary();
+
+  if (summary.isError) {
+    return (
+      <div className="card">
+        <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
+      </div>
+    );
+  }
+  if (!summary.data) return <div className="skeleton h-52 rounded-2xl" />;
+
+  const { drafts, submitted, monthTotal, monthByCategory } = summary.data;
+  return (
+    <section className="card grid gap-8 lg:grid-cols-2">
+      <div className="flex flex-col">
+        <h2 className="font-bold">Your expenses</h2>
+        <p className="mt-4 text-3xl font-bold tracking-tight tabular-nums sm:text-4xl">
+          {formatMoney(monthTotal)}
+        </p>
+        <p className="mt-1 text-sm text-ink-600">Submitted for this month</p>
+        <div className="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
+          <Link
+            to="/expenses?status=DRAFT"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-marigold-50 px-4 text-marigold-700 transition hover:-translate-y-0.5 hover:shadow-soft"
+          >
+            <span className="tabular-nums">{drafts}</span> {drafts === 1 ? 'draft' : 'drafts'}
+          </Link>
+          <Link
+            to="/expenses?status=SUBMITTED"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-peacock-50 px-4 text-peacock-800 transition hover:-translate-y-0.5 hover:shadow-soft"
+          >
+            <span className="tabular-nums">{submitted}</span> submitted
+          </Link>
+        </div>
+      </div>
+      {monthByCategory.length ? (
+        <div>
+          <h3 className="mb-4 text-sm font-semibold text-ink-600">By category</h3>
+          <BarList
+            items={monthByCategory.map(({ name, amount }) => ({
+              id: name,
+              label: name,
+              value: Number(amount),
+              display: formatMoney(amount),
+            }))}
+          />
+        </div>
+      ) : (
+        <div className="flex flex-col items-center justify-center rounded-2xl bg-linear-to-br from-peacock-50 to-marigold-50 p-6 text-center">
+          <ReceiptText aria-hidden size={28} className="text-peacock-700" />
+          <p className="mt-3 font-semibold">Nothing submitted this month</p>
+          <Link to="/expenses?new=1" className="btn-primary mt-4">
+            Add an expense
+          </Link>
+        </div>
+      )}
+    </section>
   );
 }
 

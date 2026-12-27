@@ -119,7 +119,15 @@ export function DonutChart({ slices, caption }: { slices: Slice[]; caption: stri
   );
 }
 
-export function BarList({ items }: { items: { id: string; label: string; value: number }[] }) {
+interface Bar {
+  id: string;
+  label: string;
+  value: number;
+  /** Shown instead of the plain number. */
+  display?: string;
+}
+
+export function BarList({ items }: { items: Bar[] }) {
   const max = Math.max(1, ...items.map((item) => item.value));
   return (
     <ul className="space-y-4">
@@ -127,7 +135,7 @@ export function BarList({ items }: { items: { id: string; label: string; value: 
         <li key={item.id}>
           <div className="flex justify-between gap-4 text-sm">
             <span className="truncate font-medium">{item.label}</span>
-            <span className="font-bold tabular-nums">{item.value}</span>
+            <span className="font-bold tabular-nums">{item.display ?? item.value}</span>
           </div>
           <div className="mt-1.5 h-2.5 overflow-hidden rounded-full bg-ink-100">
             <motion.div
