@@ -6,6 +6,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../auth/auth-context';
 import { Aurora } from '../components/Aurora';
 import { Logo } from '../components/Logo';
+import { NotificationBell } from './NotificationBell';
 import { Sidebar } from './Sidebar';
 
 export function AppLayout() {
@@ -43,12 +44,15 @@ export function AppLayout() {
       <Dialog.Root open={menuOpen} onOpenChange={setMenuOpen}>
         <header className="surface-ink sticky top-0 z-30 flex items-center justify-between px-4 py-3 lg:hidden">
           <Logo />
-          <Dialog.Trigger
-            aria-label="Open menu"
-            className="flex size-11 items-center justify-center rounded-xl hover:bg-white/10"
-          >
-            <Menu aria-hidden size={22} />
-          </Dialog.Trigger>
+          <div className="flex items-center gap-1">
+            <NotificationBell />
+            <Dialog.Trigger
+              aria-label="Open menu"
+              className="flex size-11 items-center justify-center rounded-xl hover:bg-white/10"
+            >
+              <Menu aria-hidden size={22} />
+            </Dialog.Trigger>
+          </div>
         </header>
         <AnimatePresence>
           {menuOpen && (

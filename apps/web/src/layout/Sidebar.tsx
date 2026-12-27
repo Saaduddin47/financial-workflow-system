@@ -4,11 +4,13 @@ import { motion } from 'motion/react';
 import { useId } from 'react';
 import { NavLink } from 'react-router-dom';
 import { toast } from 'sonner';
+import { useWaitingCount } from '../api/approvals';
 import { useAuth } from '../auth/auth-context';
 import { Avatar } from '../components/Avatar';
 import { Logo } from '../components/Logo';
 import { ROLE_LABELS } from '../lib/labels';
-import { NAV_ITEMS } from './nav-items';
+import { NAV_ITEMS, REVIEWER_ROLES } from './nav-items';
+import { NotificationBell } from './NotificationBell';
 
 interface SidebarProps {
   user: SessionUser;
@@ -20,12 +22,15 @@ export function Sidebar({ user, onNavigate }: SidebarProps) {
   const { signOut } = useAuth();
   // Keeps the sliding highlight separate when both copies are on the page.
   const highlightId = useId();
+  const waiting = useWaitingCount(REVIEWER_ROLES.includes(user.role));
   const items = NAV_ITEMS.filter((item) => !item.roles || item.roles.includes(user.role));
 
   return (
     <div className="flex h-full flex-col p-4">
-      <div className="px-2 py-3">
+      <div className="flex items-center justify-between px-2 py-3">
         <Logo />
+        {/* The mobile drawer opens from a header that already has the bell. */}
+        {!onNavigate && <NotificationBell />}
       </div>
       <nav aria-label="Main" className="mt-6 flex-1 space-y-1 overflow-y-auto">
         {items.map(({ to, label, icon: Icon }) => (
@@ -54,7 +59,15 @@ export function Sidebar({ user, onNavigate }: SidebarProps) {
                   size={19}
                   className="relative transition-transform group-hover:scale-110"
                 />
-                <span className="relative">{label}</span>
+                <span className="relative flex-1">{label}</span>
+                {to === '/approvals' && waiting > 0 && (
+                  <span
+                    className={`relative flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-bold ${isActive ? 'bg-ink-950 text-white' : 'bg-marigold-400 text-ink-950'}`}
+                  >
+                    {waiting}
+                    <span className="sr-only"> waiting for you</span>
+                  </span>
+                )}
               </>
             )}
           </NavLink>
