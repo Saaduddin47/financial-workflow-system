@@ -8,5 +8,5 @@ import { startMetricsServer } from './metrics/metrics.js';
 
 const app = await NestFactory.create(AppModule, { logger: createLogger() });
 configureApp(app);
-await app.listen(getEnv().API_PORT);
+await app.listen(getEnv().PORT ?? getEnv().API_PORT);
 startMetricsServer();
