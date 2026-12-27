@@ -31,7 +31,7 @@ export async function createTestApp(controllers: Type[] = []): Promise<TestApp> 
 /** Every user is unique, because the append-only audit log prevents cleaning up between tests. */
 export async function createUser(
   prisma: PrismaService,
-  overrides: { role?: Role; isActive?: boolean } = {},
+  overrides: { role?: Role; isActive?: boolean; managerId?: string } = {},
 ) {
   const key = randomUUID();
   return prisma.user.create({
