@@ -11,6 +11,7 @@ import { HealthController } from './health/health.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PrismaModule } from './prisma/prisma.module.js';
     ApprovalsModule,
     FinanceModule,
     BudgetsModule,
+    ReportsModule,
     NotificationsModule,
   ],
   controllers: [HealthController],
