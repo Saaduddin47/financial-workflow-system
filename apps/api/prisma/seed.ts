@@ -1,4 +1,5 @@
 import { hash } from '@node-rs/argon2';
+import { companyToday, periodRange } from '@finance/shared';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { getEnv } from '../src/config/env.js';
 import { normalize } from '../src/expenses/expense-checks.js';
@@ -113,6 +114,9 @@ const categories = [
   'Other',
 ];
 
+const monthlyBudgets = { ENG: 50_000, SAL: 40_000, FIN: 15_000, OPS: 30_000 };
+const PERIOD_MONTHS = { MONTH: 1, QUARTER: 3, YEAR: 12 } as const;
+
 const vendors = [
   { name: 'Nimbus Cloud Hosting', email: 'billing@nimbus.example' },
   { name: 'Blue Lotus Catering', email: 'accounts@bluelotus.example' },
@@ -178,6 +182,25 @@ try {
       create: { ...vendor, nameKey },
       update: {},
     });
+  }
+  const today = new Date(`${companyToday()}T00:00:00Z`);
+  for (const [code, monthly] of Object.entries(monthlyBudgets)) {
+    const { id: departmentId } = await prisma.department.findUniqueOrThrow({ where: { code } });
+    for (const period of ['MONTH', 'QUARTER', 'YEAR'] as const) {
+      const { start: startsOn, end: endsOn } = periodRange(today, period);
+      await prisma.budget.upsert({
+        where: { departmentId_period_startsOn: { departmentId, period, startsOn } },
+        create: {
+          departmentId,
+          period,
+          startsOn,
+          endsOn,
+          amount: monthly * PERIOD_MONTHS[period],
+          warnAt: 80,
+        },
+        update: {},
+      });
+    }
   }
   // Rules have no natural key, so they are only added to a database that has none.
   if ((await prisma.policyRule.count()) === 0) {

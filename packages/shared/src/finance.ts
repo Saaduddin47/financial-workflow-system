@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { emailSchema } from './auth.js';
+import type { BudgetImpact } from './budgets.js';
 import { type ExpenseStatus, pastDateSchema, positiveAmountSchema } from './expenses.js';
 import { phoneSchema } from './people.js';
 
@@ -171,6 +172,8 @@ export interface InvoiceDetail extends InvoiceListItem {
   payment: PaymentInfo | null;
   warnings: { message: string; related: { id: string; number: string } }[];
   possibleMatches: InvoiceMatch[];
+  /** Filled in while the invoice is waiting for review. */
+  budgetImpact: BudgetImpact[];
   canReview: boolean;
 }
 

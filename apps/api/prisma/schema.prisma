@@ -27,6 +27,7 @@ model Department {
   members  User[]
   expenses Expense[]
   invoices Invoice[]
+  budgets  Budget[]
 }
 
 model User {
@@ -109,6 +110,7 @@ enum NotificationType {
   EXPENSE_APPROVED
   EXPENSE_REJECTED
   EXPENSE_PAID
+  BUDGET_ALERT
 }
 
 /// MATCHED means an employee already paid it, so it is settled through their expense.
@@ -150,6 +152,33 @@ enum PolicyPeriod {
   MONTH
   QUARTER
   YEAR
+}
+
+/// WARNING starts at the budget's own percentage. FULL means everything is used, or more.
+enum BudgetState {
+  OK
+  WARNING
+  FULL
+}
+
+/// How much is used is always added up from the expenses and invoices, never stored.
+model Budget {
+  id           String       @id @default(uuid()) @db.Uuid
+  departmentId String       @db.Uuid
+  period       PolicyPeriod
+  startsOn     DateTime     @db.Date
+  /// Exclusive: the first day of the next period.
+  endsOn       DateTime     @db.Date
+  amount       Decimal      @db.Decimal(14, 2)
+  warnAt       Int
+  /// The last state people were told about, so each threshold is announced once.
+  announced    BudgetState  @default(OK)
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+
+  @@unique([departmentId, period, startsOn])
 }
 
 model ExpenseCategory {
@@ -217,7 +246,7 @@ model Expense {
 
   @@index([submitterId, expenseDate])
   @@index([status, submittedAt])
-  @@index([departmentId])
+  @@index([departmentId, expenseDate])
   @@index([categoryId])
   @@index([invoiceKey])
 }
@@ -302,6 +331,8 @@ model Notification {
   title         String
   body          String
   expenseId     String?          @db.Uuid
+  /// The page to open, when it is not the expense.
+  link          String?
   readAt        DateTime?        @db.Timestamptz(3)
   emailedAt     DateTime?        @db.Timestamptz(3)
   emailAttempts Int              @default(0)
@@ -369,7 +400,7 @@ model Invoice {
   @@unique([vendorId, numberKey])
   @@index([numberKey])
   @@index([status, dueDate])
-  @@index([departmentId])
+  @@index([departmentId, invoiceDate])
   @@index([documentHash])
 }
 

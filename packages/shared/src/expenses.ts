@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { ApprovalStep } from './approvals.js';
+import type { BudgetImpact } from './budgets.js';
 import type { PaymentInfo, PaymentStatus } from './finance.js';
 import { type Role, roleSchema } from './roles.js';
 
@@ -190,6 +191,8 @@ export interface ExpenseDetail extends Omit<ExpenseListItem, 'documentCount' | '
   approvalSteps: ApprovalStep[];
   /** Set when the viewer is the one who should decide now. */
   decisionStepId: string | null;
+  /** Filled in only for the person who should decide now. */
+  budgetImpact: BudgetImpact[];
   payment: PaymentInfo | null;
   /** A vendor invoice for the same purchase. Shown to finance and administrators only. */
   matchedInvoice: { id: string; number: string } | null;

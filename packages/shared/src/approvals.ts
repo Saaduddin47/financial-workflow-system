@@ -18,6 +18,7 @@ export const NOTIFICATION_TYPES = [
   'EXPENSE_APPROVED',
   'EXPENSE_REJECTED',
   'EXPENSE_PAID',
+  'BUDGET_ALERT',
 ] as const;
 
 const reasonSchema = z.string().trim().min(5, 'Explain in at least 5 characters').max(500);
@@ -90,6 +91,8 @@ export interface Notification {
   title: string;
   body: string;
   expenseId: string | null;
+  /** The page to open in the app. */
+  link: string | null;
   read: boolean;
   createdAt: string;
 }
