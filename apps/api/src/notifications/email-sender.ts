@@ -27,6 +27,7 @@ export class EmailSender implements OnModuleDestroy {
 
   /** Emails waiting notifications and returns how many were sent. */
   async sendPending(): Promise<number> {
+    if (!getEnv().SMTP_HOST) return 0;
     let total = 0;
     for (;;) {
       const ids = await this.claim();

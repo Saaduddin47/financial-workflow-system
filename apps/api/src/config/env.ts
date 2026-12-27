@@ -17,6 +17,21 @@ const envSchema = z.object({
   METRICS_PORT: z.coerce.number().int().positive().optional(),
   /** Holds the time of the last backup, for monitoring. */
   BACKUP_STATUS_FILE: z.string().optional(),
+  /** Where documents are kept: any S3-compatible service, or Vercel's private storage. */
+  DOCUMENT_STORAGE: z.enum(['s3', 'vercel-blob']).default('s3'),
+  /** Lets Vercel start the background jobs, where no worker is running. */
+  CRON_SECRET: z.string().min(16).optional(),
+  /** Only the worker needs Redis. */
+  REDIS_URL: z.url().optional(),
+  /** Leave out to send no email. People still get notifications in the app. */
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.email(),
+});
+
+const s3Schema = z.object({
   S3_ENDPOINT: z.url(),
   /** Where browsers open documents, when that differs from the address the API uses. */
   S3_PUBLIC_ENDPOINT: z.url().optional(),
@@ -24,12 +39,6 @@ const envSchema = z.object({
   S3_BUCKET: z.string().min(3),
   S3_ACCESS_KEY: z.string().min(1),
   S3_SECRET_KEY: z.string().min(8),
-  REDIS_URL: z.url(),
-  SMTP_HOST: z.string().min(1),
-  SMTP_PORT: z.coerce.number().int().positive(),
-  SMTP_USER: z.string().optional(),
-  SMTP_PASSWORD: z.string().optional(),
-  MAIL_FROM: z.email(),
 });
 
 /** Everything in .env.example is public, so it must never protect real data. */
@@ -48,17 +57,30 @@ export function getEnv(): Env {
     process.loadEnvFile(envFile);
   }
 
-  const result = envSchema.safeParse(process.env);
+  cached = read(envSchema);
+  const { JWT_ACCESS_SECRET, DATABASE_URL } = cached;
+  refusePublicValues(JWT_ACCESS_SECRET, DATABASE_URL);
+  return cached;
+}
+
+/** Only read where documents are kept on an S3-compatible service. */
+export function getS3Settings(): z.infer<typeof s3Schema> {
+  getEnv();
+  const settings = read(s3Schema);
+  refusePublicValues(settings.S3_SECRET_KEY);
+  return settings;
+}
+
+function read<T extends z.ZodType>(schema: T): z.infer<T> {
+  const result = schema.safeParse(process.env);
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
   }
-  const { NODE_ENV, JWT_ACCESS_SECRET, DATABASE_URL, S3_SECRET_KEY } = result.data;
-  if (
-    NODE_ENV === 'production' &&
-    [JWT_ACCESS_SECRET, DATABASE_URL, S3_SECRET_KEY].some((value) => PUBLIC_VALUES.test(value))
-  ) {
+  return result.data;
+}
+
+function refusePublicValues(...secrets: string[]): void {
+  if (process.env.NODE_ENV === 'production' && secrets.some((value) => PUBLIC_VALUES.test(value))) {
     throw new Error('The example secrets cannot be used in production');
   }
-  cached = result.data;
-  return cached;
 }

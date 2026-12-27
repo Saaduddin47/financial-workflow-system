@@ -314,7 +314,7 @@ describe('background worker', () => {
       data: { dueAt: new Date(0) },
     });
     // With an old timetable in Redis, the first run could be up to a minute away.
-    const redis = new Redis(getEnv().REDIS_URL);
+    const redis = new Redis(getEnv().REDIS_URL ?? '');
     await redis.flushdb();
     await redis.quit();
 

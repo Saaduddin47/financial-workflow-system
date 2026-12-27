@@ -31,7 +31,9 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
   }
 
   async onApplicationBootstrap(): Promise<void> {
-    const connection = { url: getEnv().REDIS_URL };
+    const { REDIS_URL } = getEnv();
+    if (!REDIS_URL) throw new Error('The worker needs REDIS_URL');
+    const connection = { url: REDIS_URL };
     this.queue = new Queue(QUEUE, { connection });
     this.queue.on('error', (error) => this.logger.error(`Queue error: ${error.message}`));
     for (const [name, { every }] of Object.entries(this.jobs)) {
