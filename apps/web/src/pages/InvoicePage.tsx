@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useInvoice, useReopenInvoice, useSetInvoiceDocument } from '../api/finance';
 import { Aurora } from '../components/Aurora';
-import { BackLink, DetailList, DetailSkeleton } from '../components/detail-page';
+import { BackLink, DetailList, DetailSkeleton, HistoryLink } from '../components/detail-page';
 import { DocumentButton, DropZone } from '../components/documents';
 import { ErrorState, SubmitButton } from '../components/feedback';
 import { InvoiceBadge, PaymentCard } from '../components/finance-ui';
@@ -92,12 +92,15 @@ function InvoiceView({ invoice }: { invoice: InvoiceDetail }) {
           <section className="card">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-bold">Details</h2>
-              {canEdit && (
-                <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
-                  <Pencil aria-hidden size={16} />
-                  Edit
-                </button>
-              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                <HistoryLink entityId={invoice.id} />
+                {canEdit && (
+                  <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
+                    <Pencil aria-hidden size={16} />
+                    Edit
+                  </button>
+                )}
+              </div>
             </div>
             <p className="mt-4 break-words whitespace-pre-line">{invoice.description}</p>
             <DetailList items={details} />

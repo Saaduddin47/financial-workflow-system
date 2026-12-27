@@ -11,7 +11,7 @@ import { useExpense } from '../api/expenses';
 import { useCurrentUser } from '../auth/auth-context';
 import { ApprovalTimeline } from '../components/ApprovalTimeline';
 import { Aurora } from '../components/Aurora';
-import { BackLink, DetailList, DetailSkeleton } from '../components/detail-page';
+import { BackLink, DetailList, DetailSkeleton, HistoryLink } from '../components/detail-page';
 import { CategoryIcon, ExpenseStatusBadge } from '../components/expense-ui';
 import { ErrorState } from '../components/feedback';
 import { PaymentCard } from '../components/finance-ui';
@@ -96,12 +96,15 @@ function ExpenseView({ expense, onDecided }: { expense: ExpenseDetail; onDecided
           <section className="card">
             <div className="flex items-center justify-between gap-4">
               <h2 className="font-bold">Details</h2>
-              {canEdit && (
-                <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
-                  <Pencil aria-hidden size={16} />
-                  Edit
-                </button>
-              )}
+              <div className="flex flex-wrap justify-end gap-2">
+                {FINANCE_ROLES.includes(viewer.role) && <HistoryLink entityId={expense.id} />}
+                {canEdit && (
+                  <button type="button" className="btn-secondary" onClick={() => setEditing(true)}>
+                    <Pencil aria-hidden size={16} />
+                    Edit
+                  </button>
+                )}
+              </div>
             </div>
             <p className="mt-4 break-words whitespace-pre-line">{expense.description}</p>
             {expense.submissionNote && (

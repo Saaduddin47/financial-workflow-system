@@ -45,6 +45,23 @@ export function refreshSession(): Promise<SessionResponse | null> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await request(path, init);
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+/** Fetches a file and hands it to the browser to save. A plain link could not sign in. */
+export async function download(path: string, fileName: string): Promise<void> {
+  const response = await request(path);
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Some browsers still read the file after the click.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
   let response = await send(path, init);
   if (response.status === 401) {
     if (!(await refreshSession())) {
@@ -54,7 +71,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     response = await send(path, init);
   }
   if (!response.ok) throw await toError(response);
-  return (response.status === 204 ? undefined : await response.json()) as T;
+  return response;
 }
 
 export function apiJson<T>(

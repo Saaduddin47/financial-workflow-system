@@ -1,4 +1,4 @@
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, History } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 export function BackLink({ to, label }: { to: string; label: string }) {
@@ -13,6 +13,16 @@ export function BackLink({ to, label }: { to: string; label: string }) {
         className="transition-transform group-hover:-translate-x-1"
       />
       {label}
+    </Link>
+  );
+}
+
+/** Opens the audit trail of one record. */
+export function HistoryLink({ entityId }: { entityId: string }) {
+  return (
+    <Link to={`/audit?entityId=${entityId}`} className="btn-secondary">
+      <History aria-hidden size={16} />
+      History
     </Link>
   );
 }
