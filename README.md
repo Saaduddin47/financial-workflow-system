@@ -12,10 +12,13 @@ A web platform for employee expenses, invoice processing, multilevel approvals, 
 - **Duplicate checks:** a repeated invoice is blocked. A reused document or a matching purchase is flagged.
 - **Approvals:** each expense goes to the employee's manager, then a senior manager for larger amounts, then finance. Reviewers can approve, reject or ask a question, and nobody can review their own expense. Administrators set the amounts and deadlines.
 - **Escalation:** an overdue approval moves to someone more senior.
-- **Notifications:** people are told in the app and by email when they need to act or a decision is made.
+- **Vendors and invoices:** finance records each vendor invoice with its document, and a colleague verifies it. The same invoice cannot be entered twice, and similar ones are flagged.
+- **Expense matching:** an invoice that an employee already paid is settled with their expense, so it is not paid twice.
+- **Payments and reimbursements:** nobody who approved an expense or verified an invoice can also release its payment. Each payment keeps its method, date and transaction reference, and employees can follow their own.
+- **Notifications:** people are told in the app and by email when they need to act, a decision is made or an expense is paid.
 - **Audit log:** every change is recorded, and the database rejects edits to past entries.
 
-Vendor invoices, reimbursements, budgets and reports are not built yet.
+The app records payments but does not move money. Budgets and reports are not built yet.
 
 ## Stack
 
@@ -34,7 +37,7 @@ Requires Node.js 22.12 or later and Docker.
 4. Run `npm run build:shared`, then `npm run db:generate -w @finance/api`.
 5. Run `npm run db:deploy -w @finance/api` to create the tables, and `npm run db:seed -w @finance/api` to add demo users. The seed command prints the demo password.
 6. In separate terminals, run `npm run dev -w @finance/api` and `npm run dev -w @finance/web`. Once the API has started, run `npm run dev:worker -w @finance/api` in a third one. It sends emails and escalates overdue approvals.
-7. Open http://localhost:5180 and sign in as `engineer@finance.example`, `eng.manager@finance.example`, `finance.one@finance.example` or `admin@finance.example`.
+7. Open http://localhost:5180 and sign in as `engineer@finance.example`, `eng.manager@finance.example`, `finance.one@finance.example`, `finance.two@finance.example` or `admin@finance.example`.
 
 Emails are not delivered to anyone. Read them at http://localhost:8025.
 
