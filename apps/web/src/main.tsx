@@ -4,21 +4,56 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router-dom';
 import { Toaster } from 'sonner';
+import { ApiError } from './api/client';
 import { AuthProvider } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
+import { RequireRole } from './auth/RequireRole';
 import { AppLayout } from './layout/AppLayout';
-import { HomePage } from './pages/HomePage';
+import { DIRECTORY_ROLES } from './layout/nav-items';
 import './styles.css';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      // Repeating a rejected request cannot succeed; only retry network and server failures.
+      retry: (failures, error) =>
+        failures < 2 && !(error instanceof ApiError && error.status < 500),
+    },
+  },
+});
 
 const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
   {
     path: '/',
     element: <AppLayout />,
+    hydrateFallbackElement: <></>,
+    // Pages load on first visit, which keeps the initial download small.
     children: [
-      { index: true, element: <HomePage /> },
+      {
+        index: true,
+        lazy: async () => ({ Component: (await import('./pages/HomePage')).HomePage }),
+      },
+      {
+        path: 'profile',
+        lazy: async () => ({ Component: (await import('./pages/ProfilePage')).ProfilePage }),
+      },
+      {
+        element: <RequireRole roles={DIRECTORY_ROLES} />,
+        children: [
+          {
+            path: 'people',
+            lazy: async () => ({ Component: (await import('./pages/PeoplePage')).PeoplePage }),
+          },
+          {
+            path: 'departments',
+            lazy: async () => ({
+              Component: (await import('./pages/DepartmentsPage')).DepartmentsPage,
+            }),
+          },
+        ],
+      },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

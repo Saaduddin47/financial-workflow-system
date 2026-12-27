@@ -1,5 +1,11 @@
 import type { Role } from '@finance/shared';
-import { LayoutDashboard, type LucideIcon } from 'lucide-react';
+import {
+  Building2,
+  CircleUserRound,
+  LayoutDashboard,
+  type LucideIcon,
+  UsersRound,
+} from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -9,4 +15,11 @@ export interface NavItem {
   roles?: Role[];
 }
 
-export const NAV_ITEMS: NavItem[] = [{ to: '/', label: 'Overview', icon: LayoutDashboard }];
+export const DIRECTORY_ROLES: Role[] = ['ADMIN', 'FINANCE', 'MANAGER'];
+
+export const NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Overview', icon: LayoutDashboard },
+  { to: '/people', label: 'People', icon: UsersRound, roles: DIRECTORY_ROLES },
+  { to: '/departments', label: 'Departments', icon: Building2, roles: DIRECTORY_ROLES },
+  { to: '/profile', label: 'Your profile', icon: CircleUserRound },
+];
