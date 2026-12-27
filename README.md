@@ -4,6 +4,16 @@ A web platform for employee expenses, invoice processing, multilevel approvals, 
 
 **Status:** in development.
 
+## What works today
+
+- **People:** employees, departments, reporting lines and profiles, with access based on role.
+- **Expenses:** drafts, PDF, JPEG and PNG receipts, submission and withdrawal. Drafts are private. Submitted expenses are visible to the employee's managers, finance and administrators.
+- **Policies:** limits per expense or per period, required receipts and submission deadlines, by category and role. Each rule either blocks submission or flags the expense for reviewers.
+- **Duplicate checks:** a repeated invoice is blocked. A reused document or a matching purchase is flagged.
+- **Audit log:** every change is recorded, and the database rejects edits to past entries.
+
+Approvals, vendor invoices, reimbursements, budgets and reports are not built yet.
+
 ## Stack
 
 - React and Vite frontend
@@ -24,6 +34,8 @@ Requires Node.js 22.12 or later and Docker.
 7. Open http://localhost:5180 and sign in as `engineer@finance.example`, `eng.manager@finance.example`, `finance.one@finance.example` or `admin@finance.example`.
 
 All demo people are fictional, and their password is for local use only.
+
+Stored documents are encrypted with `S3_ENCRYPTION_KEY`. They cannot be read again if that key is lost or changed.
 
 ## Checks
 
