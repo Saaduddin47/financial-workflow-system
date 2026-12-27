@@ -2,6 +2,7 @@ import type { Role } from '@finance/shared';
 import {
   Banknote,
   Building2,
+  ChartPie,
   CircleUserRound,
   ClipboardCheck,
   FileText,
@@ -40,6 +41,7 @@ export const NAV_SECTIONS: { title: string | null; items: NavItem[] }[] = [
   {
     title: 'Finance',
     items: [
+      { to: '/budgets', label: 'Budgets', icon: ChartPie, roles: REVIEWER_ROLES },
       { to: '/invoices', label: 'Invoices', icon: FileText, roles: FINANCE_ROLES },
       { to: '/payments', label: 'Payments', icon: Banknote, roles: FINANCE_ROLES },
       { to: '/vendors', label: 'Vendors', icon: Store, roles: FINANCE_ROLES },
