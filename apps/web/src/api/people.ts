@@ -13,20 +13,12 @@ import type {
   UpdateProfileInput,
 } from '@finance/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './client';
+import { api, apiJson, queryString } from './client';
 
 const KEY = 'people';
 
-function send<T>(method: 'POST' | 'PATCH', path: string, body: object): Promise<T> {
-  return api<T>(path, { method, body: JSON.stringify(body) });
-}
-
 export function useEmployees(query: Partial<EmployeeQuery>, enabled = true) {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '') params.set(name, String(value));
-  }
-  const search = params.toString();
+  const search = queryString(query);
   return useQuery({
     queryKey: [KEY, 'list', search],
     queryFn: () => api<Page<Employee>>(`/employees?${search}`),
@@ -70,32 +62,33 @@ function usePeopleMutation<Input, Result>(mutationFn: (input: Input) => Promise<
 }
 
 export const useCreateEmployee = () =>
-  usePeopleMutation((input: CreateEmployeeInput) => send<Employee>('POST', '/employees', input));
+  usePeopleMutation((input: CreateEmployeeInput) => apiJson<Employee>('POST', '/employees', input));
 
 export const useUpdateEmployee = (id: string) =>
   usePeopleMutation((input: UpdateEmployeeInput) =>
-    send<Employee>('PATCH', `/employees/${id}`, input),
+    apiJson<Employee>('PATCH', `/employees/${id}`, input),
   );
 
 export const useResetPassword = (id: string) =>
   useMutation({
-    mutationFn: (password: string) => send<void>('POST', `/employees/${id}/password`, { password }),
+    mutationFn: (password: string) =>
+      apiJson<void>('POST', `/employees/${id}/password`, { password }),
   });
 
 export const useCreateDepartment = () =>
   usePeopleMutation((input: CreateDepartmentInput) =>
-    send<Department>('POST', '/departments', input),
+    apiJson<Department>('POST', '/departments', input),
   );
 
 export const useUpdateDepartment = (id: string) =>
   usePeopleMutation((input: UpdateDepartmentInput) =>
-    send<Department>('PATCH', `/departments/${id}`, input),
+    apiJson<Department>('PATCH', `/departments/${id}`, input),
   );
 
 export const useUpdateProfile = () =>
-  usePeopleMutation((input: UpdateProfileInput) => send<Employee>('PATCH', '/profile', input));
+  usePeopleMutation((input: UpdateProfileInput) => apiJson<Employee>('PATCH', '/profile', input));
 
 export const useChangePassword = () =>
   useMutation({
-    mutationFn: (input: ChangePasswordInput) => send<void>('POST', '/profile/password', input),
+    mutationFn: (input: ChangePasswordInput) => apiJson<void>('POST', '/profile/password', input),
   });

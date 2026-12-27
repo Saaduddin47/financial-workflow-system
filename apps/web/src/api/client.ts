@@ -57,6 +57,23 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+export function apiJson<T>(
+  method: 'POST' | 'PUT' | 'PATCH',
+  path: string,
+  body: object,
+): Promise<T> {
+  return api<T>(path, { method, body: JSON.stringify(body) });
+}
+
+/** Leaves out empty values, so an unset filter is not sent at all. */
+export function queryString(query: object): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query) as [string, unknown][]) {
+    if (value !== undefined && value !== '') params.set(name, String(value));
+  }
+  return params.toString();
+}
+
 async function requestRefresh(): Promise<SessionResponse | null> {
   const response = await fetch('/api/auth/refresh', { method: 'POST' });
   if (response.status === 401) {
