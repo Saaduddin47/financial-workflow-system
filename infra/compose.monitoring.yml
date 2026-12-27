@@ -49,6 +49,7 @@ services:
   grafana:
     <<: *monitoring
     image: grafana/grafana:13.4.1
+    mem_limit: 1g
     ports:
       - '127.0.0.1:${GRAFANA_PORT:-3030}:3000'
     environment:
