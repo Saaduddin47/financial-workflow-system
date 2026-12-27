@@ -100,10 +100,12 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # The registry sometimes refuses the first push of a new image, and accepts the next one.
+          push() { docker push "$1" || { sleep 15; docker push "$1"; }; }
           for image in api migrate web; do
-            docker push "$IMAGES/$image:$VERSION"
+            push "$IMAGES/$image:$VERSION"
             if [ "$GITHUB_REF_TYPE" = tag ]; then
               docker tag "$IMAGES/$image:$VERSION" "$IMAGES/$image:$GITHUB_REF_NAME"
-              docker push "$IMAGES/$image:$GITHUB_REF_NAME"
+              push "$IMAGES/$image:$GITHUB_REF_NAME"
             fi
           done
