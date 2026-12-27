@@ -14,7 +14,7 @@ import {
 import { AuditService } from '../audit/audit.service.js';
 import { fromDateText, toDateText } from '../common/reference.js';
 import { type Budget as BudgetRow, Prisma } from '../generated/prisma/client.js';
-import { teamIds } from '../people/employees.service.js';
+import { visibleDepartments } from '../people/visible-departments.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { BudgetTracker, lockDepartment } from './budget-tracker.js';
 import {
@@ -42,7 +42,7 @@ export class BudgetsService {
   async overview({ period, date }: BudgetQuery, viewer: SessionUser): Promise<BudgetOverview> {
     const range = periodRange(fromDateText(date), period);
     const departments = await this.prisma.department.findMany({
-      where: await this.visibleTo(viewer),
+      where: await visibleDepartments(this.prisma, viewer),
       select: { ...departmentSelect, budgets: { where: { period, startsOn: range.start } } },
       orderBy: { name: 'asc' },
     });
@@ -94,7 +94,7 @@ export class BudgetsService {
   ): Promise<DepartmentSummary> {
     const range = periodRange(fromDateText(date), period);
     const row = await this.prisma.department.findFirst({
-      where: { AND: [{ id }, await this.visibleTo(viewer)] },
+      where: { AND: [{ id }, await visibleDepartments(this.prisma, viewer)] },
       select: { ...departmentSelect, budgets: { where: { period, startsOn: range.start } } },
     });
     if (!row) throw new NotFoundException('Department not found');
@@ -186,13 +186,6 @@ export class BudgetsService {
         before: snapshot(budget),
       });
     });
-  }
-
-  /** Managers see their own department and those their people work in. */
-  private async visibleTo(viewer: SessionUser): Promise<Prisma.DepartmentWhereInput> {
-    if (viewer.role !== 'MANAGER') return {};
-    const team = await teamIds(this.prisma, viewer.id);
-    return { members: { some: { id: { in: [viewer.id, ...team] } } } };
   }
 
   private async byCategory(
