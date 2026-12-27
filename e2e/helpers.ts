@@ -19,8 +19,13 @@ export async function signIn(browser: Browser, account: Account): Promise<Page> 
   const context = await browser.newContext();
   const page = await context.newPage();
   // A blocked script or style means the security policy and the app disagree.
+  await page.addInitScript(() => {
+    document.addEventListener('securitypolicyviolation', (event) => {
+      console.error(`Blocked by the security policy: ${event.violatedDirective}`);
+    });
+  });
   page.on('console', (message) => {
-    expect(message.text()).not.toContain('Content Security Policy');
+    expect(message.text()).not.toContain('Blocked by the security policy');
   });
   await page.goto('/login');
   await page.getByLabel('Email').fill(`${account}@finance.example`);
