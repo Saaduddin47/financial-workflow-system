@@ -19,6 +19,10 @@ const input = createEmployeeSchema.safeParse({
   email: values.email,
   fullName: values.name,
   role: 'ADMIN',
+  phone: null,
+  jobTitle: null,
+  departmentId: null,
+  managerId: null,
   password,
 });
 
