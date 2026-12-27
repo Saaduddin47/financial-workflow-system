@@ -15,10 +15,12 @@ A web platform for employee expenses, invoice processing, multilevel approvals, 
 - **Vendors and invoices:** finance records each vendor invoice with its document, and a colleague verifies it. The same invoice cannot be entered twice, and similar ones are flagged.
 - **Expense matching:** an invoice that an employee already paid is settled with their expense, so it is not paid twice.
 - **Payments and reimbursements:** nobody who approved an expense or verified an invoice can also release its payment. Each payment keeps its method, date and transaction reference, and employees can follow their own.
-- **Notifications:** people are told in the app and by email when they need to act, a decision is made or an expense is paid.
+- **Budgets:** finance sets monthly, quarterly and yearly budgets for each department, by calendar year. Approved expenses and verified invoices count from the moment of approval, on the date of the expense or invoice. Paid, approved and in-review amounts are shown separately.
+- **Budget alerts:** finance and the department's managers are told when a budget reaches its warning level (80% unless changed) and when it is used up. Reviewers see the effect on the budget before they decide. Going over a budget never blocks an approval.
+- **Notifications:** people are told in the app and by email when they need to act, a decision is made, an expense is paid or a budget runs low.
 - **Audit log:** every change is recorded, and the database rejects edits to past entries.
 
-The app records payments but does not move money. Budgets and reports are not built yet.
+The app records payments but does not move money. Reports are not built yet.
 
 ## Stack
 
