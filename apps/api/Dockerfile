@@ -16,10 +16,11 @@ COPY apps/api apps/api
 RUN npm run build:shared && npm run build -w @finance/api
 
 FROM base AS dependencies
-# Prisma's command line tools are a peer dependency, and only the migrate image needs them.
-RUN npm ci --omit=dev --omit=peer --workspace @finance/shared --workspace @finance/api \
+# Prisma's command line tools are both a development and an optional peer dependency, so npm keeps
+# them unless the development list is gone. Versions still come from the lock file.
+RUN npm pkg delete devDependencies --workspace @finance/api \
+  && npm install --omit=dev --omit=peer --no-audit --workspace @finance/shared --workspace @finance/api \
   && mkdir -p apps/api/node_modules packages/shared/node_modules
-
 # Applies database migrations. It needs the development tools, which the app image leaves out.
 FROM build AS migrate
 USER node
