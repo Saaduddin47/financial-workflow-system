@@ -37,8 +37,12 @@ export interface AuditItem {
   action: string;
   entityType: string;
   entityId: string | null;
+  /** Such as "EXP-000003", for entries that do not say it themselves. */
+  reference: string | null;
   before: unknown;
   after: unknown;
+  /** Names of the people and departments that `before` and `after` refer to by id. */
+  names: Record<string, string>;
   ipAddress: string | null;
   /** The entry is about someone's private draft, so its contents are left out. */
   isPrivate: boolean;

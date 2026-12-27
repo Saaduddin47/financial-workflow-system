@@ -248,6 +248,7 @@ describe('audit log', () => {
     const { items } = await read(clerk, { entityType: 'Expense', entityId: id });
     expect(items.at(-1)?.action).toBe('expense.created');
     expect(items[0]?.actor?.id).toBe(clerk.user.id);
+    expect(items.every((item) => /^EXP-\d{6}$/.test(item.reference ?? ''))).toBe(true);
     expect(items.every((item) => !item.isPrivate && item.ipAddress === null)).toBe(true);
     expect((await read(clerk, { entityId: id, to: '2020-01-01' })).total).toBe(0);
     expect((await read(clerk, { entityId: id, from: today, to: today })).total).toBe(items.length);
@@ -259,11 +260,20 @@ describe('audit log', () => {
     const { id } = await createDraft(team.employee, category.id, { merchant });
     for (const person of [clerk, admin]) {
       const { items } = await read(person, { entityId: id });
-      expect(items).toMatchObject([{ action: 'expense.created', isPrivate: true, after: null }]);
+      expect(items).toMatchObject([
+        { action: 'expense.created', isPrivate: true, reference: null, after: null },
+      ]);
     }
     await submit(team.employee, id);
     const { items } = await read(clerk, { entityId: id });
     expect(JSON.stringify(items)).toContain(merchant);
+  });
+
+  it('names the departments and people that an entry refers to', async () => {
+    const { items } = await read(clerk, { entityType: 'Budget' });
+    const [budget] = items;
+    const { departmentId } = budget?.after as { departmentId: string };
+    expect(budget?.names[departmentId]).toBeTruthy();
   });
 
   it('keeps accounts and sign-ins for administrators', async () => {

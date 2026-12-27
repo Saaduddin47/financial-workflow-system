@@ -8,7 +8,10 @@ import {
   type SessionUser,
 } from '@finance/shared';
 import type { Prisma } from '../generated/prisma/client.js';
+import { formatReference } from '../common/reference.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 @Injectable()
 export class AuditReader {
@@ -38,12 +41,16 @@ export class AuditReader {
       }),
       this.prisma.auditLog.count({ where }),
     ]);
-    const shared = await this.submittedExpenses(rows);
+    const [expenses, invoices, names] = await Promise.all([
+      this.submittedExpenses(rows),
+      this.invoices(rows),
+      this.namesIn(rows),
+    ]);
     const items = rows.map((row): AuditItem => {
       const isPrivate =
         row.entityType === 'Expense' &&
         row.actorId !== viewer.id &&
-        !shared.has(row.entityId ?? '');
+        !expenses.has(row.entityId ?? '');
       return {
         id: row.id,
         createdAt: row.createdAt.toISOString(),
@@ -51,8 +58,17 @@ export class AuditReader {
         action: row.action,
         entityType: row.entityType,
         entityId: row.entityId,
+        reference: expenses.get(row.entityId ?? '') ?? invoices.get(row.entityId ?? '') ?? null,
         before: isPrivate ? null : row.before,
         after: isPrivate ? null : row.after,
+        names: isPrivate
+          ? {}
+          : Object.fromEntries(
+              [...idsIn(row.before), ...idsIn(row.after)].flatMap((id) => {
+                const name = names.get(id);
+                return name ? [[id, name]] : [];
+              }),
+            ),
         ipAddress: viewer.role === 'ADMIN' ? row.ipAddress : null,
         isPrivate,
       };
@@ -60,19 +76,51 @@ export class AuditReader {
     return { items, total, page, pageSize };
   }
 
-  /** Drafts are private everywhere else, so their contents must not leak out through the log. */
-  private async submittedExpenses(
-    rows: { entityType: string; entityId: string | null }[],
-  ): Promise<Set<string>> {
-    const ids = rows.flatMap((row) =>
-      row.entityType === 'Expense' && row.entityId ? [row.entityId] : [],
-    );
-    const expenses = await this.prisma.expense.findMany({
-      where: { id: { in: ids }, status: { not: 'DRAFT' } },
-      select: { id: true },
-    });
-    return new Set(expenses.map(({ id }) => id));
+  private async namesIn(
+    rows: { before: Prisma.JsonValue; after: Prisma.JsonValue }[],
+  ): Promise<Map<string, string>> {
+    const id = { in: rows.flatMap((row) => [...idsIn(row.before), ...idsIn(row.after)]) };
+    const [users, departments] = await Promise.all([
+      this.prisma.user.findMany({ where: { id }, select: { id: true, fullName: true } }),
+      this.prisma.department.findMany({ where: { id }, select: { id: true, name: true } }),
+    ]);
+    return new Map([
+      ...users.map((user) => [user.id, user.fullName] as const),
+      ...departments.map((department) => [department.id, department.name] as const),
+    ]);
   }
+
+  /** Drafts are private everywhere else, so their contents must not leak out through the log. */
+  private async submittedExpenses(rows: LogRow[]): Promise<Map<string, string>> {
+    const expenses = await this.prisma.expense.findMany({
+      where: { id: { in: entityIds(rows, 'Expense') }, status: { not: 'DRAFT' } },
+      select: { id: true, number: true },
+    });
+    return new Map(expenses.map(({ id, number }) => [id, formatReference('EXP', number)]));
+  }
+
+  private async invoices(rows: LogRow[]): Promise<Map<string, string>> {
+    const invoices = await this.prisma.invoice.findMany({
+      where: { id: { in: entityIds(rows, 'Invoice') } },
+      select: { id: true, number: true },
+    });
+    return new Map(invoices.map(({ id, number }) => [id, formatReference('INV', number)]));
+  }
+}
+
+interface LogRow {
+  entityType: string;
+  entityId: string | null;
+}
+
+const entityIds = (rows: LogRow[], type: string) =>
+  rows.flatMap((row) => (row.entityType === type && row.entityId ? [row.entityId] : []));
+/** The values of fields such as "approverId" and "departmentId". */
+function idsIn(details: Prisma.JsonValue): string[] {
+  if (!details || typeof details !== 'object' || Array.isArray(details)) return [];
+  return Object.entries(details).flatMap(([key, value]) =>
+    key.endsWith('Id') && typeof value === 'string' && UUID.test(value) ? [value] : [],
+  );
 }
 
 /** The moment a calendar day begins in the company's time zone. */
