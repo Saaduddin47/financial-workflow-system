@@ -6,8 +6,10 @@ import { defineConfig } from 'vitest/config';
 
 const rootDir = fileURLToPath(new URL('../..', import.meta.url));
 
-export default defineConfig(({ mode }) => {
-  const env = loadEnv(mode, rootDir, 'API_');
+export default defineConfig(({ command, mode }) => {
+  // Only the dev server needs the API port. Loading the file for a build would also apply its
+  // NODE_ENV=development, and the bundle would ship the development version of React.
+  const env: Record<string, string> = command === 'serve' ? loadEnv(mode, rootDir, 'API_') : {};
   return {
     plugins: [react(), tailwindcss()],
     server: {
