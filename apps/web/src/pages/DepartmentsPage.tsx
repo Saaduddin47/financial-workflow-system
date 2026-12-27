@@ -16,13 +16,9 @@ import {
 import { TextField } from '../components/Field';
 import { SidePanel } from '../components/SidePanel';
 import { type FieldErrors, readForm, validate } from '../lib/form';
+import { TONES } from '../lib/tones';
 
-const ACCENTS = [
-  'from-peacock-400 to-peacock-200',
-  'from-marigold-400 to-[#ffd98a]',
-  'from-coral-500 to-[#ffb59f]',
-  'from-plum-500 to-[#e5a5e2]',
-];
+const ACCENTS = Object.values(TONES);
 
 export function DepartmentsPage() {
   const isAdmin = useCurrentUser().role === 'ADMIN';

@@ -108,25 +108,6 @@ export const useRemoveDocument = (id: string) =>
     api<ExpenseDetail>(`/expenses/${id}/documents/${documentId}`, { method: 'DELETE' }),
   );
 
-export async function openDocument(expenseId: string, documentId: string): Promise<void> {
-  // Browsers block new tabs opened after a wait, so open one now and fill it in afterwards.
-  const tab = window.open('', '_blank');
-  try {
-    const { url } = await api<{ url: string }>(
-      `/expenses/${expenseId}/documents/${documentId}/link`,
-    );
-    if (!tab) {
-      window.location.assign(url);
-      return;
-    }
-    tab.opener = null;
-    tab.location.replace(url);
-  } catch (error) {
-    tab?.close();
-    throw error;
-  }
-}
-
 export const useSaveCategory = (id?: string) =>
   useExpenseMutation((input: CategoryInput) =>
     id

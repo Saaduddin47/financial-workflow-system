@@ -1,4 +1,4 @@
-import type { ExpenseStatus } from '@finance/shared';
+import type { ExpenseStatus, PaymentStatus } from '@finance/shared';
 import {
   BedDouble,
   GraduationCap,
@@ -10,6 +10,8 @@ import {
   Utensils,
 } from 'lucide-react';
 import { EXPENSE_STATUS_LABELS } from '../lib/labels';
+import type { Tone } from '../lib/tones';
+import { IconTile } from './IconTile';
 
 const STATUS_STYLES: Record<ExpenseStatus, string> = {
   DRAFT: 'bg-ink-100 text-ink-900',
@@ -19,39 +21,34 @@ const STATUS_STYLES: Record<ExpenseStatus, string> = {
   REJECTED: 'bg-coral-50 text-coral-700',
 };
 
-export function ExpenseStatusBadge({ status }: { status: ExpenseStatus }) {
+export function ExpenseStatusBadge({
+  status,
+  paymentStatus = null,
+}: {
+  status: ExpenseStatus;
+  paymentStatus?: PaymentStatus | null;
+}) {
+  const paid = paymentStatus === 'PAID';
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[status]}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${paid ? 'bg-peacock-700 text-white' : STATUS_STYLES[status]}`}
     >
-      {EXPENSE_STATUS_LABELS[status]}
+      {paid ? 'Paid' : EXPENSE_STATUS_LABELS[status]}
     </span>
   );
 }
 
-const PEACOCK = 'from-peacock-400 to-peacock-200';
-const MARIGOLD = 'from-marigold-400 to-[#ffd98a]';
-const CORAL = 'from-coral-500 to-[#ffb59f]';
-const PLUM = 'from-plum-500 to-[#e5a5e2]';
-
 /** Administrators can add any category, so unknown names fall back to a receipt. */
-const CATEGORY_LOOKS: Record<string, { icon: LucideIcon; tone: string }> = {
-  Travel: { icon: Plane, tone: PEACOCK },
-  Meals: { icon: Utensils, tone: CORAL },
-  Accommodation: { icon: BedDouble, tone: PLUM },
-  'Office supplies': { icon: Paperclip, tone: MARIGOLD },
-  Software: { icon: Laptop, tone: PEACOCK },
-  Training: { icon: GraduationCap, tone: PLUM },
+const CATEGORY_LOOKS: Record<string, { icon: LucideIcon; tone: Tone }> = {
+  Travel: { icon: Plane, tone: 'peacock' },
+  Meals: { icon: Utensils, tone: 'coral' },
+  Accommodation: { icon: BedDouble, tone: 'plum' },
+  'Office supplies': { icon: Paperclip, tone: 'marigold' },
+  Software: { icon: Laptop, tone: 'peacock' },
+  Training: { icon: GraduationCap, tone: 'plum' },
 };
 
-export function CategoryIcon({ name, large = false }: { name: string; large?: boolean }) {
-  const { icon: Icon, tone } = CATEGORY_LOOKS[name] ?? { icon: ReceiptText, tone: MARIGOLD };
-  return (
-    <span
-      aria-hidden
-      className={`flex shrink-0 items-center justify-center bg-linear-to-br text-ink-950 ${tone} ${large ? 'size-14 rounded-2xl' : 'size-11 rounded-xl'}`}
-    >
-      <Icon size={large ? 24 : 19} />
-    </span>
-  );
+export function CategoryIcon({ name, large }: { name: string; large?: boolean }) {
+  const { icon, tone } = CATEGORY_LOOKS[name] ?? { icon: ReceiptText, tone: 'marigold' };
+  return <IconTile icon={icon} tone={tone} large={large} />;
 }

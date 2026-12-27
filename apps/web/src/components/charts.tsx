@@ -1,13 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { animate, motion, useReducedMotion } from 'motion/react';
 import { useEffect, useState } from 'react';
-
-const TONES = {
-  peacock: 'from-peacock-400 to-peacock-200',
-  marigold: 'from-marigold-400 to-[#ffd98a]',
-  coral: 'from-coral-500 to-[#ffb59f]',
-  plum: 'from-plum-500 to-[#e5a5e2]',
-};
+import { type Tone, TONES } from '../lib/tones';
 
 export function StatCard({
   icon: Icon,
@@ -17,24 +11,31 @@ export function StatCard({
 }: {
   icon: LucideIcon;
   label: string;
-  value: number;
-  tone: keyof typeof TONES;
+  /** Numbers count up. Text, such as an amount of money, is shown as it is. */
+  value: number | string;
+  tone: Tone;
 }) {
   return (
-    <div className="card group relative overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-lift">
+    <div className="card group relative flex items-center gap-4 overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-lift sm:block">
       <span
         aria-hidden
         className={`absolute -top-10 -right-10 size-28 rounded-full bg-linear-to-br opacity-20 transition-transform duration-500 group-hover:scale-150 ${TONES[tone]}`}
       />
       <span
-        className={`flex size-11 items-center justify-center rounded-xl bg-linear-to-br text-ink-950 ${TONES[tone]}`}
+        className={`flex size-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br text-ink-950 ${TONES[tone]}`}
       >
         <Icon aria-hidden size={20} />
       </span>
-      <p className="mt-4 text-3xl font-bold tabular-nums">
-        <CountUp value={value} />
-      </p>
-      <p className="text-sm text-ink-600">{label}</p>
+      <div className="min-w-0 sm:mt-4">
+        {typeof value === 'number' ? (
+          <p className="text-3xl font-bold tabular-nums">
+            <CountUp value={value} />
+          </p>
+        ) : (
+          <p className="text-2xl leading-9 font-bold break-words tabular-nums">{value}</p>
+        )}
+        <p className="text-sm text-ink-600">{label}</p>
+      </div>
     </div>
   );
 }
