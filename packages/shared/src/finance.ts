@@ -218,3 +218,36 @@ export interface ReimbursementSummary {
   toCome: string;
   paidThisYear: string;
 }
+
+/** A verified invoice is described by how far its payment has come. */
+export type InvoiceStage = Exclude<InvoiceStatus, 'VERIFIED'> | PaymentStatus;
+
+export const invoiceStage = ({
+  status,
+  paymentStatus,
+}: Pick<InvoiceListItem, 'status' | 'paymentStatus'>): InvoiceStage =>
+  status === 'VERIFIED' ? (paymentStatus ?? 'READY') : status;
+
+export const INVOICE_STAGE_LABELS: Record<InvoiceStage, string> = {
+  RECEIVED: 'To review',
+  READY: 'Verified',
+  AUTHORIZED: 'Payment authorized',
+  PAID: 'Paid',
+  MATCHED: 'Paid by employee',
+  REJECTED: 'Rejected',
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  BANK_TRANSFER: 'Bank transfer',
+  UPI: 'UPI',
+  CHEQUE: 'Cheque',
+  CASH: 'Cash',
+  OTHER: 'Other',
+};
+
+/** How far an approved expense has come. */
+export const EXPENSE_PAYMENT_LABELS: Record<PaymentStatus, string> = {
+  READY: 'Approved',
+  AUTHORIZED: 'Payment authorized',
+  PAID: 'Paid',
+};
