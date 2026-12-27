@@ -9,7 +9,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { LoginPage } from './auth/LoginPage';
 import { RequireRole } from './auth/RequireRole';
 import { AppLayout } from './layout/AppLayout';
-import { DIRECTORY_ROLES } from './layout/nav-items';
+import { DIRECTORY_ROLES, REVIEWER_ROLES } from './layout/nav-items';
 import './styles.css';
 
 const queryClient = new QueryClient({
@@ -50,6 +50,17 @@ const router = createBrowserRouter([
       {
         path: 'profile',
         lazy: async () => ({ Component: (await import('./pages/ProfilePage')).ProfilePage }),
+      },
+      {
+        element: <RequireRole roles={REVIEWER_ROLES} />,
+        children: [
+          {
+            path: 'approvals',
+            lazy: async () => ({
+              Component: (await import('./pages/ApprovalsPage')).ApprovalsPage,
+            }),
+          },
+        ],
       },
       {
         element: <RequireRole roles={DIRECTORY_ROLES} />,

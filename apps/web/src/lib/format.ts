@@ -16,6 +16,16 @@ export function formatDateTime(timestamp: string): string {
   return dateTimeFormat.format(new Date(timestamp));
 }
 
+const HOUR_MS = 3_600_000;
+
+export function formatDue(dueAt: string, now = Date.now()): { text: string; overdue: boolean } {
+  const hours = (new Date(dueAt).getTime() - now) / HOUR_MS;
+  if (hours <= 0) return { text: 'Overdue', overdue: true };
+  if (hours < 1) return { text: 'Due within an hour', overdue: false };
+  if (hours < 48) return { text: `Due in ${Math.floor(hours)} h`, overdue: false };
+  return { text: `Due in ${Math.floor(hours / 24)} days`, overdue: false };
+}
+
 export function formatSize(bytes: number): string {
   return bytes < 1024 * 1024
     ? `${Math.max(1, Math.round(bytes / 1024))} KB`

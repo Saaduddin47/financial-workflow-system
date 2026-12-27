@@ -1,4 +1,43 @@
 import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { motion } from 'motion/react';
+
+export function Tabs({
+  id,
+  label,
+  tabs,
+  value,
+  onChange,
+}: {
+  /** Unique on the page. The highlight slides between buttons that share it. */
+  id: string;
+  label: string;
+  tabs: { value: string; label: string }[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="inline-flex rounded-xl bg-ink-100 p-1">
+      {tabs.map((tab) => (
+        <button
+          key={tab.value}
+          type="button"
+          aria-pressed={value === tab.value}
+          onClick={() => onChange(tab.value)}
+          className={`relative min-h-11 rounded-lg px-4 text-sm font-semibold transition-colors ${value === tab.value ? 'text-ink-950' : 'text-ink-600 hover:text-ink-950'}`}
+        >
+          {value === tab.value && (
+            <motion.span
+              layoutId={id}
+              className="absolute inset-0 rounded-lg bg-white shadow-soft"
+              transition={{ type: 'spring', stiffness: 400, damping: 34 }}
+            />
+          )}
+          <span className="relative">{tab.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function SearchBox({
   label,

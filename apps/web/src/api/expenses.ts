@@ -12,8 +12,10 @@ import type {
 } from '@finance/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, apiJson, queryString } from './client';
+import { NOTIFICATIONS_KEY } from './notifications';
 
-const KEY = 'expenses';
+export const EXPENSES_KEY = 'expenses';
+const KEY = EXPENSES_KEY;
 
 export function useExpenses(query: Partial<ExpenseQuery>) {
   const search = queryString(query);
@@ -52,12 +54,19 @@ export function usePolicies() {
   });
 }
 
-/** Any change can affect lists, totals and policy checks, so all of them are refreshed. */
-function useExpenseMutation<Input, Result>(mutationFn: (input: Input) => Promise<Result>) {
+/**
+ * Any change can affect lists, totals, checks and approvals, so all of them are refreshed. A
+ * refused change refreshes them too, because it usually means this page was out of date.
+ */
+export function useExpenseMutation<Input, Result>(mutationFn: (input: Input) => Promise<Result>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: [KEY] }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: [KEY] }),
+        queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_KEY] }),
+      ]),
   });
 }
 
@@ -70,7 +79,9 @@ export const useUpdateExpense = (id: string) =>
   );
 
 export const useSubmitExpense = (id: string) =>
-  useExpenseMutation(() => api<ExpenseDetail>(`/expenses/${id}/submit`, { method: 'POST' }));
+  useExpenseMutation((note: string | null) =>
+    apiJson<ExpenseDetail>('POST', `/expenses/${id}/submit`, { note }),
+  );
 
 export const useWithdrawExpense = (id: string) =>
   useExpenseMutation(() => api<ExpenseDetail>(`/expenses/${id}/withdraw`, { method: 'POST' }));

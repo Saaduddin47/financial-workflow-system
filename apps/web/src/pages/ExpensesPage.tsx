@@ -1,14 +1,14 @@
-import { type ExpenseListItem, formatMoney } from '@finance/shared';
+import { EXPENSE_STATUSES, type ExpenseListItem, formatMoney } from '@finance/shared';
 import { Flag, Paperclip, Plus, ReceiptText } from 'lucide-react';
-import { motion } from 'motion/react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCategories, useExpenses } from '../api/expenses';
 import { useCurrentUser } from '../auth/auth-context';
 import { CategoryIcon, ExpenseStatusBadge } from '../components/expense-ui';
 import { EmptyState, ErrorState, PageHeader } from '../components/feedback';
-import { ListSkeleton, Pager, SearchBox } from '../components/list-controls';
+import { ListSkeleton, Pager, SearchBox, Tabs } from '../components/list-controls';
 import { SidePanel } from '../components/SidePanel';
 import { formatDate } from '../lib/format';
+import { EXPENSE_STATUS_LABELS } from '../lib/labels';
 import { useFilters } from '../lib/use-filters';
 import { ExpenseForm } from './ExpenseForm';
 
@@ -20,12 +20,14 @@ export function ExpensesPage() {
   const { params, page, setFilter, search, setSearch } = useFilters();
   const canSeeOthers = user.role !== 'EMPLOYEE';
   const scope = canSeeOthers && params.get('scope') === 'others' ? 'others' : 'mine';
-  const status = params.get('status');
+  // Other people's drafts are private, so that filter would always be empty.
+  const statuses = EXPENSE_STATUSES.filter((value) => scope === 'mine' || value !== 'DRAFT');
+  const status = statuses.find((value) => value === params.get('status'));
   const categories = useCategories();
   const expenses = useExpenses({
     scope,
     search: params.get('search') ?? undefined,
-    status: scope === 'mine' && (status === 'DRAFT' || status === 'SUBMITTED') ? status : undefined,
+    status,
     categoryId: params.get('category') ?? undefined,
     page,
     pageSize: PAGE_SIZE,
@@ -50,30 +52,13 @@ export function ExpensesPage() {
       />
 
       {canSeeOthers && (
-        <div
-          role="group"
-          aria-label="Whose expenses"
-          className="inline-flex rounded-xl bg-ink-100 p-1"
-        >
-          {tabs.map((tab) => (
-            <button
-              key={tab.value}
-              type="button"
-              aria-pressed={scope === tab.value}
-              onClick={() => setFilter('scope', tab.value === 'mine' ? '' : tab.value)}
-              className={`relative min-h-11 rounded-lg px-4 text-sm font-semibold transition-colors ${scope === tab.value ? 'text-ink-950' : 'text-ink-600 hover:text-ink-950'}`}
-            >
-              {scope === tab.value && (
-                <motion.span
-                  layoutId="expense-tab"
-                  className="absolute inset-0 rounded-lg bg-white shadow-soft"
-                  transition={{ type: 'spring', stiffness: 400, damping: 34 }}
-                />
-              )}
-              <span className="relative">{tab.label}</span>
-            </button>
-          ))}
-        </div>
+        <Tabs
+          id="expense-tab"
+          label="Whose expenses"
+          tabs={tabs}
+          value={scope}
+          onChange={(value) => setFilter('scope', value === 'mine' ? '' : value)}
+        />
       )}
 
       <section className="card p-0! sm:p-0!">
@@ -97,18 +82,19 @@ export function ExpensesPage() {
               </option>
             ))}
           </select>
-          {scope === 'mine' && (
-            <select
-              aria-label="Filter by status"
-              className="field mt-0!"
-              value={status ?? ''}
-              onChange={(event) => setFilter('status', event.target.value)}
-            >
-              <option value="">Any status</option>
-              <option value="DRAFT">Draft</option>
-              <option value="SUBMITTED">Submitted</option>
-            </select>
-          )}
+          <select
+            aria-label="Filter by status"
+            className="field mt-0!"
+            value={status ?? ''}
+            onChange={(event) => setFilter('status', event.target.value)}
+          >
+            <option value="">Any status</option>
+            {statuses.map((value) => (
+              <option key={value} value={value}>
+                {EXPENSE_STATUS_LABELS[value]}
+              </option>
+            ))}
+          </select>
         </div>
 
         {expenses.isError ? (

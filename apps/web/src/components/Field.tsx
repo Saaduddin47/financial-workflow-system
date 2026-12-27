@@ -5,6 +5,7 @@ import {
   type TextareaHTMLAttributes,
   useId,
 } from 'react';
+import { SubmitButton } from './feedback';
 
 interface FieldProps {
   label: string;
@@ -73,6 +74,31 @@ export function SelectField({
         {children}
       </select>
     </FieldFrame>
+  );
+}
+
+export function ActiveField({ label, defaultChecked }: { label: string; defaultChecked: boolean }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-ink-200 p-4 text-sm font-semibold transition hover:border-peacock-400">
+      <input
+        type="checkbox"
+        name="isActive"
+        defaultChecked={defaultChecked}
+        className="size-5 accent-peacock-700"
+      />
+      {label}
+    </label>
+  );
+}
+
+export function FormButtons({ pending, onCancel }: { pending: boolean; onCancel: () => void }) {
+  return (
+    <div className="flex gap-3">
+      <SubmitButton pending={pending}>Save</SubmitButton>
+      <button type="button" className="btn-secondary" onClick={onCancel}>
+        Cancel
+      </button>
+    </div>
   );
 }
 

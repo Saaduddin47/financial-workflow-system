@@ -9,18 +9,22 @@ import {
   ReceiptText,
   Utensils,
 } from 'lucide-react';
+import { EXPENSE_STATUS_LABELS } from '../lib/labels';
 
-const STATUS: Record<ExpenseStatus, { label: string; style: string }> = {
-  DRAFT: { label: 'Draft', style: 'bg-marigold-50 text-marigold-700' },
-  SUBMITTED: { label: 'Submitted', style: 'bg-peacock-50 text-peacock-800' },
+const STATUS_STYLES: Record<ExpenseStatus, string> = {
+  DRAFT: 'bg-ink-100 text-ink-900',
+  SUBMITTED: 'bg-plum-50 text-plum-700',
+  INFO_REQUESTED: 'bg-marigold-50 text-marigold-700',
+  APPROVED: 'bg-peacock-50 text-peacock-800',
+  REJECTED: 'bg-coral-50 text-coral-700',
 };
 
 export function ExpenseStatusBadge({ status }: { status: ExpenseStatus }) {
   return (
     <span
-      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STATUS[status].style}`}
+      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[status]}`}
     >
-      {STATUS[status].label}
+      {EXPENSE_STATUS_LABELS[status]}
     </span>
   );
 }

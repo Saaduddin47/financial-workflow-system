@@ -2,6 +2,7 @@ import { formatMoney } from '@finance/shared';
 import {
   ArrowRight,
   Building2,
+  ClipboardCheck,
   ReceiptText,
   UserRoundCheck,
   UserRoundX,
@@ -9,6 +10,7 @@ import {
   Waypoints,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useWaitingCount } from '../api/approvals';
 import { useExpenseSummary } from '../api/expenses';
 import { useDepartments, useEmployees, usePeopleSummary, useProfile } from '../api/people';
 import { useCurrentUser } from '../auth/auth-context';
@@ -37,11 +39,41 @@ export function HomePage() {
           {greeting(now.getHours())}, {user.fullName.split(' ')[0]}
         </h1>
       </section>
+      {user.role !== 'EMPLOYEE' && <WaitingApprovals />}
       <ExpenseOverview />
       {(user.role === 'ADMIN' || user.role === 'FINANCE') && <OrganisationOverview />}
       {user.role === 'MANAGER' && <TeamOverview />}
       <ProfileCard />
     </div>
+  );
+}
+
+function WaitingApprovals() {
+  const waiting = useWaitingCount(true);
+  if (waiting === 0) return null;
+  return (
+    <Link
+      to="/approvals"
+      className="group flex items-center gap-4 rounded-2xl bg-linear-to-r from-marigold-400 to-[#ffd98a] p-5 shadow-soft transition duration-300 hover:-translate-y-1 hover:shadow-lift sm:p-6"
+    >
+      <span
+        aria-hidden
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-ink-950 text-marigold-400"
+      >
+        <ClipboardCheck size={22} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg font-bold">
+          {waiting} {waiting === 1 ? 'expense needs' : 'expenses need'} your decision
+        </span>
+        <span className="block text-sm">Review the details and receipts</span>
+      </span>
+      <ArrowRight
+        aria-hidden
+        size={22}
+        className="shrink-0 transition-transform group-hover:translate-x-1"
+      />
+    </Link>
   );
 }
 
@@ -57,7 +89,7 @@ function ExpenseOverview() {
   }
   if (!summary.data) return <div className="skeleton h-52 rounded-2xl" />;
 
-  const { drafts, submitted, monthTotal, monthByCategory } = summary.data;
+  const { drafts, inReview, needsReply, monthTotal, monthByCategory } = summary.data;
   return (
     <section className="card grid gap-8 lg:grid-cols-2">
       <div className="flex flex-col">
@@ -69,16 +101,25 @@ function ExpenseOverview() {
         <div className="mt-5 flex flex-wrap gap-2 text-sm font-semibold">
           <Link
             to="/expenses?status=DRAFT"
-            className="flex min-h-11 items-center gap-2 rounded-xl bg-marigold-50 px-4 text-marigold-700 transition hover:-translate-y-0.5 hover:shadow-soft"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-ink-50 text-ink-900 px-4 transition hover:-translate-y-0.5 hover:shadow-soft"
           >
             <span className="tabular-nums">{drafts}</span> {drafts === 1 ? 'draft' : 'drafts'}
           </Link>
           <Link
             to="/expenses?status=SUBMITTED"
-            className="flex min-h-11 items-center gap-2 rounded-xl bg-peacock-50 px-4 text-peacock-800 transition hover:-translate-y-0.5 hover:shadow-soft"
+            className="flex min-h-11 items-center gap-2 rounded-xl bg-plum-50 text-plum-700 px-4 transition hover:-translate-y-0.5 hover:shadow-soft"
           >
-            <span className="tabular-nums">{submitted}</span> submitted
+            <span className="tabular-nums">{inReview}</span> in review
           </Link>
+          {needsReply > 0 && (
+            <Link
+              to="/expenses?status=INFO_REQUESTED"
+              className="flex min-h-11 items-center gap-2 rounded-xl bg-marigold-50 text-marigold-700 px-4 transition hover:-translate-y-0.5 hover:shadow-soft"
+            >
+              <span className="tabular-nums">{needsReply}</span>{' '}
+              {needsReply === 1 ? 'needs' : 'need'} your reply
+            </Link>
+          )}
         </div>
       </div>
       {monthByCategory.length ? (
