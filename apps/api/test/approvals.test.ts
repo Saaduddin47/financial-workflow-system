@@ -268,13 +268,17 @@ describe('approval rules', () => {
   });
 });
 
+/** Other tests leave notifications behind, which would be emailed first. */
+async function clearEmailQueue(): Promise<void> {
+  await test.prisma.notification.updateMany({
+    where: { emailedAt: null },
+    data: { emailedAt: new Date() },
+  });
+}
+
 describe('notifications', () => {
   it('emails each notification once, even with two workers', async () => {
-    // Other tests leave notifications behind, and this one only needs its own.
-    await test.prisma.notification.updateMany({
-      where: { emailedAt: null },
-      data: { emailedAt: new Date() },
-    });
+    await clearEmailQueue();
     const boss = await signIn({ role: 'MANAGER' });
     const report = await signIn({ managerId: boss.user.id });
     await submitNew(report);
@@ -302,6 +306,7 @@ describe('notifications', () => {
 
 describe('background worker', () => {
   it('starts and runs both jobs on its own', async () => {
+    await clearEmailQueue();
     const id = await submitNew(employee);
     const step = await pendingStep(id);
     await test.prisma.approvalStep.update({

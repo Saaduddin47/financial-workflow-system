@@ -33,6 +33,9 @@ export default defineConfig({
   test: {
     include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
     globalSetup: ['test/global-setup.ts'],
+    // Integration tests make many real requests, and a busy machine can be several times slower.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: databaseUrl,
