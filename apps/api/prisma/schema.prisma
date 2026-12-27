@@ -49,6 +49,9 @@ model User {
   refreshTokens RefreshToken[]
   auditEntries  AuditLog[]
   expenses      Expense[]
+  assignedSteps ApprovalStep[] @relation("Approver")
+  decidedSteps  ApprovalStep[] @relation("Decider")
+  notifications Notification[]
 
   @@index([departmentId])
   @@index([managerId])
@@ -70,9 +73,36 @@ model RefreshToken {
   @@index([familyId])
 }
 
+/// SUBMITTED means it is with the reviewers.
 enum ExpenseStatus {
   DRAFT
   SUBMITTED
+  INFO_REQUESTED
+  APPROVED
+  REJECTED
+}
+
+enum ApprovalLevel {
+  MANAGER
+  SENIOR_MANAGER
+  FINANCE
+}
+
+enum ApprovalStepStatus {
+  WAITING
+  PENDING
+  APPROVED
+  REJECTED
+  INFO_REQUESTED
+  SKIPPED
+  CANCELLED
+}
+
+enum NotificationType {
+  APPROVAL_NEEDED
+  INFO_REQUESTED
+  EXPENSE_APPROVED
+  EXPENSE_REJECTED
 }
 
 enum PolicyRuleType {
@@ -126,30 +156,34 @@ model PolicyRule {
 }
 
 model Expense {
-  id            String        @id @default(uuid()) @db.Uuid
-  number        Int           @unique @default(autoincrement())
-  submitterId   String        @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  number         Int           @unique @default(autoincrement())
+  submitterId    String        @db.Uuid
   /// The submitter's department at submission, so later moves do not rewrite history.
-  departmentId  String?       @db.Uuid
-  categoryId    String        @db.Uuid
-  merchant      String
-  invoiceNumber String?
+  departmentId   String?       @db.Uuid
+  categoryId     String        @db.Uuid
+  merchant       String
+  invoiceNumber  String?
   /// Merchant and invoice number without case, spaces or punctuation, for finding duplicates.
-  invoiceKey    String?
-  amount        Decimal       @db.Decimal(14, 2)
-  expenseDate   DateTime      @db.Date
-  description   String
-  status        ExpenseStatus @default(DRAFT)
-  submittedAt   DateTime?     @db.Timestamptz(3)
-  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
-  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  invoiceKey     String?
+  amount         Decimal       @db.Decimal(14, 2)
+  expenseDate    DateTime      @db.Date
+  description    String
+  status         ExpenseStatus @default(DRAFT)
+  /// The owner's message to reviewers, such as an answer to a question.
+  submissionNote String?
+  submittedAt    DateTime?     @db.Timestamptz(3)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
 
-  submitter  User              @relation(fields: [submitterId], references: [id], onDelete: Restrict)
-  department Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  category   ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
-  documents  ExpenseDocument[]
-  findings   ExpenseFinding[]  @relation("ExpenseFindings")
-  relatedTo  ExpenseFinding[]  @relation("RelatedExpense")
+  submitter     User              @relation(fields: [submitterId], references: [id], onDelete: Restrict)
+  department    Department?       @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  category      ExpenseCategory   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  documents     ExpenseDocument[]
+  findings      ExpenseFinding[]  @relation("ExpenseFindings")
+  relatedTo     ExpenseFinding[]  @relation("RelatedExpense")
+  approvalSteps ApprovalStep[]
+  notifications Notification[]
 
   @@index([submitterId, expenseDate])
   @@index([status, submittedAt])
@@ -189,6 +223,67 @@ model ExpenseFinding {
 
   @@index([expenseId])
   @@index([relatedExpenseId])
+}
+
+/// One row per level, created by the migration.
+model ApprovalRule {
+  level     ApprovalLevel @id
+  /// The step applies to expenses of this amount or more.
+  minAmount Decimal       @db.Decimal(14, 2)
+  dueHours  Int
+  isActive  Boolean       @default(true)
+  updatedAt DateTime      @default(now()) @updatedAt @db.Timestamptz(3)
+}
+
+/// Assigned to one approver, or to everyone with poolRole.
+model ApprovalStep {
+  id          String             @id @default(uuid()) @db.Uuid
+  expenseId   String             @db.Uuid
+  round       Int
+  position    Int
+  level       ApprovalLevel
+  status      ApprovalStepStatus @default(WAITING)
+  approverId  String?            @db.Uuid
+  poolRole    Role?
+  dueAt       DateTime?          @db.Timestamptz(3)
+  escalatedAt DateTime?          @db.Timestamptz(3)
+  decidedById String?            @db.Uuid
+  decidedAt   DateTime?          @db.Timestamptz(3)
+  comment     String?
+  /// True for rounds that ended when the expense was withdrawn or submitted again.
+  superseded  Boolean            @default(false)
+  createdAt   DateTime           @default(now()) @db.Timestamptz(3)
+
+  expense   Expense @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  approver  User?   @relation("Approver", fields: [approverId], references: [id], onDelete: Restrict)
+  decidedBy User?   @relation("Decider", fields: [decidedById], references: [id], onDelete: Restrict)
+
+  @@unique([expenseId, round, position])
+  @@index([approverId, status])
+  @@index([decidedById])
+  @@index([status, dueAt])
+}
+
+/// Also the outbox for email: the worker sends rows whose emailedAt is empty.
+model Notification {
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @db.Uuid
+  type          NotificationType
+  title         String
+  body          String
+  expenseId     String?          @db.Uuid
+  readAt        DateTime?        @db.Timestamptz(3)
+  emailedAt     DateTime?        @db.Timestamptz(3)
+  emailAttempts Int              @default(0)
+  nextEmailAt   DateTime         @default(now()) @db.Timestamptz(3)
+  createdAt     DateTime         @default(now()) @db.Timestamptz(3)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expense Expense? @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([expenseId])
+  @@index([emailedAt, nextEmailAt])
 }
 
 /// Append-only. A database trigger rejects updates and deletes.

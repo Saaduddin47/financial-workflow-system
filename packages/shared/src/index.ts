@@ -1,3 +1,4 @@
+export * from './approvals.js';
 export * from './auth.js';
 export * from './expenses.js';
 export * from './people.js';

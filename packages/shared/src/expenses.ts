@@ -1,10 +1,19 @@
 import { z } from 'zod';
+import type { ApprovalStep } from './approvals.js';
 import { type Role, roleSchema } from './roles.js';
 
 /** Decides what "today" means, whatever time zone the server or browser uses. */
 export const COMPANY_TIME_ZONE = 'Asia/Kolkata';
 
-export const EXPENSE_STATUSES = ['DRAFT', 'SUBMITTED'] as const;
+export const EXPENSE_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'INFO_REQUESTED',
+  'APPROVED',
+  'REJECTED',
+] as const;
+/** The owner can change an expense only in these states. */
+export const EDITABLE_STATUSES: readonly ExpenseStatus[] = ['DRAFT', 'INFO_REQUESTED'];
 export const POLICY_RULE_TYPES = [
   'MAX_AMOUNT',
   'PERIOD_LIMIT',
@@ -35,11 +44,14 @@ export function formatMoney(amount: string): string {
   return moneyFormat.format(Number(amount));
 }
 
-const amountSchema = z
+export const amountTextSchema = z
   .string()
   .trim()
-  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount such as 1250 or 1250.50')
-  .refine((value) => Number(value) > 0, 'Enter an amount above zero');
+  .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount such as 1250 or 1250.50');
+const amountSchema = amountTextSchema.refine(
+  (value) => Number(value) > 0,
+  'Enter an amount above zero',
+);
 const expenseDateSchema = z.iso
   .date('Enter a valid date')
   .refine((value) => value >= '2000-01-01', 'Enter a valid date')
@@ -53,6 +65,11 @@ export const expenseInputSchema = z.object({
   expenseDate: expenseDateSchema,
   description: z.string().trim().min(5, 'Say briefly what this was for').max(1000),
 });
+
+/** The note answers a reviewer's question. The body may be left out entirely. */
+export const submitExpenseSchema = z
+  .object({ note: z.string().trim().min(1).max(500).nullable() })
+  .default({ note: null });
 
 export const expenseQuerySchema = z.object({
   /** "others" lists submitted expenses the viewer is allowed to see, without their own. */
@@ -104,6 +121,7 @@ export type PolicyEffect = (typeof POLICY_EFFECTS)[number];
 export type PolicyPeriod = (typeof POLICY_PERIODS)[number];
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
 export type ExpenseInput = z.infer<typeof expenseInputSchema>;
+export type SubmitExpenseInput = z.infer<typeof submitExpenseSchema>;
 export type ExpenseQuery = z.infer<typeof expenseQuerySchema>;
 export type CategoryInput = z.infer<typeof categoryInputSchema>;
 export type PolicyRuleInput = z.infer<typeof policyRuleInputSchema>;
@@ -161,14 +179,19 @@ export interface ExpenseDetail extends Omit<ExpenseListItem, 'documentCount' | '
   description: string;
   department: { id: string; name: string } | null;
   documents: ExpenseDocument[];
-  /** Checked live for drafts. Fixed at submission afterwards. */
+  /** Checked live while the owner can still edit. Fixed at submission otherwise. */
   findings: ExpenseFinding[];
+  submissionNote: string | null;
+  approvalSteps: ApprovalStep[];
+  /** Set when the viewer is the one who should decide now. */
+  decisionStepId: string | null;
 }
 
 export interface ExpenseSummary {
   drafts: number;
-  submitted: number;
-  /** Submitted expenses dated in the current month. */
+  inReview: number;
+  needsReply: number;
+  /** Submitted expenses dated in the current month, except rejected ones. */
   monthTotal: string;
   monthByCategory: { name: string; amount: string }[];
 }
