@@ -25,6 +25,7 @@ import { BarList, DonutChart, StatCard } from '../components/charts';
 import { EmptyState, ErrorState } from '../components/feedback';
 import { RoleBadge } from '../components/RoleBadge';
 import { FINANCE_ROLES } from '../layout/nav-items';
+import { SpendingOverview } from './SpendingOverview';
 
 function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -46,6 +47,7 @@ export function HomePage() {
         </h1>
       </section>
       {user.role !== 'EMPLOYEE' && <WaitingWork isFinance={FINANCE_ROLES.includes(user.role)} />}
+      {user.role !== 'EMPLOYEE' && <SpendingOverview />}
       <ExpenseOverview />
       {(user.role === 'ADMIN' || user.role === 'FINANCE') && <OrganisationOverview />}
       {user.role === 'MANAGER' && <TeamOverview />}
