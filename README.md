@@ -10,9 +10,12 @@ A web platform for employee expenses, invoice processing, multilevel approvals, 
 - **Expenses:** drafts, PDF, JPEG and PNG receipts, submission and withdrawal. Drafts are private. Submitted expenses are visible to the employee's managers, finance and administrators.
 - **Policies:** limits per expense or per period, required receipts and submission deadlines, by category and role. Each rule either blocks submission or flags the expense for reviewers.
 - **Duplicate checks:** a repeated invoice is blocked. A reused document or a matching purchase is flagged.
+- **Approvals:** each expense goes to the employee's manager, then a senior manager for larger amounts, then finance. Reviewers can approve, reject or ask a question, and nobody can review their own expense. Administrators set the amounts and deadlines.
+- **Escalation:** an overdue approval moves to someone more senior.
+- **Notifications:** people are told in the app and by email when they need to act or a decision is made.
 - **Audit log:** every change is recorded, and the database rejects edits to past entries.
 
-Approvals, vendor invoices, reimbursements, budgets and reports are not built yet.
+Vendor invoices, reimbursements, budgets and reports are not built yet.
 
 ## Stack
 
@@ -30,8 +33,10 @@ Requires Node.js 22.12 or later and Docker.
 3. Run `npm run services:up` to start PostgreSQL, Redis, MinIO and Mailpit.
 4. Run `npm run build:shared`, then `npm run db:generate -w @finance/api`.
 5. Run `npm run db:deploy -w @finance/api` to create the tables, and `npm run db:seed -w @finance/api` to add demo users. The seed command prints the demo password.
-6. In separate terminals, run `npm run dev -w @finance/api` and `npm run dev -w @finance/web`.
+6. In separate terminals, run `npm run dev -w @finance/api` and `npm run dev -w @finance/web`. Once the API has started, run `npm run dev:worker -w @finance/api` in a third one. It sends emails and escalates overdue approvals.
 7. Open http://localhost:5180 and sign in as `engineer@finance.example`, `eng.manager@finance.example`, `finance.one@finance.example` or `admin@finance.example`.
+
+Emails are not delivered to anyone. Read them at http://localhost:8025.
 
 All demo people are fictional, and their password is for local use only.
 
