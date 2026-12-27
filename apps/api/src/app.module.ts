@@ -8,6 +8,7 @@ import { BudgetsModule } from './budgets/budgets.module.js';
 import { ExpensesModule } from './expenses/expenses.module.js';
 import { FinanceModule } from './finance/finance.module.js';
 import { HealthController } from './health/health.controller.js';
+import { JobsController } from './jobs/jobs.controller.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { PeopleModule } from './people/people.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -27,7 +28,7 @@ import { ReportsModule } from './reports/reports.module.js';
     ReportsModule,
     NotificationsModule,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, JobsController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })
 export class AppModule {}
