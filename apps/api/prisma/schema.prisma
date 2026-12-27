@@ -26,6 +26,7 @@ model Department {
 
   members  User[]
   expenses Expense[]
+  invoices Invoice[]
 }
 
 model User {
@@ -43,15 +44,19 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  department    Department?    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  manager       User?          @relation("ReportingLine", fields: [managerId], references: [id], onDelete: Restrict)
-  reports       User[]         @relation("ReportingLine")
-  refreshTokens RefreshToken[]
-  auditEntries  AuditLog[]
-  expenses      Expense[]
-  assignedSteps ApprovalStep[] @relation("Approver")
-  decidedSteps  ApprovalStep[] @relation("Decider")
-  notifications Notification[]
+  department         Department?    @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  manager            User?          @relation("ReportingLine", fields: [managerId], references: [id], onDelete: Restrict)
+  reports            User[]         @relation("ReportingLine")
+  refreshTokens      RefreshToken[]
+  auditEntries       AuditLog[]
+  expenses           Expense[]
+  assignedSteps      ApprovalStep[] @relation("Approver")
+  decidedSteps       ApprovalStep[] @relation("Decider")
+  notifications      Notification[]
+  enteredInvoices    Invoice[]      @relation("InvoiceEntry")
+  reviewedInvoices   Invoice[]      @relation("InvoiceReview")
+  authorizedPayments Payment[]      @relation("PaymentAuthorization")
+  recordedPayments   Payment[]      @relation("PaymentRecord")
 
   @@index([departmentId])
   @@index([managerId])
@@ -103,6 +108,29 @@ enum NotificationType {
   INFO_REQUESTED
   EXPENSE_APPROVED
   EXPENSE_REJECTED
+  EXPENSE_PAID
+}
+
+/// MATCHED means an employee already paid it, so it is settled through their expense.
+enum InvoiceStatus {
+  RECEIVED
+  VERIFIED
+  MATCHED
+  REJECTED
+}
+
+enum PaymentStatus {
+  READY
+  AUTHORIZED
+  PAID
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  UPI
+  CHEQUE
+  CASH
+  OTHER
 }
 
 enum PolicyRuleType {
@@ -184,6 +212,8 @@ model Expense {
   relatedTo     ExpenseFinding[]  @relation("RelatedExpense")
   approvalSteps ApprovalStep[]
   notifications Notification[]
+  invoice       Invoice?
+  payment       Payment?
 
   @@index([submitterId, expenseDate])
   @@index([status, submittedAt])
@@ -284,6 +314,90 @@ model Notification {
   @@index([userId, createdAt])
   @@index([expenseId])
   @@index([emailedAt, nextEmailAt])
+}
+
+model Vendor {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  /// The name without case, spaces or punctuation, so the same vendor is not added twice.
+  nameKey   String   @unique
+  taxId     String?  @unique
+  email     String?
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  invoices Invoice[]
+}
+
+model Invoice {
+  id            String        @id @default(uuid()) @db.Uuid
+  number        Int           @unique @default(autoincrement())
+  vendorId      String        @db.Uuid
+  departmentId  String        @db.Uuid
+  invoiceNumber String
+  /// The vendor's number without case, spaces or punctuation, for finding duplicates.
+  numberKey     String
+  amount        Decimal       @db.Decimal(14, 2)
+  invoiceDate   DateTime      @db.Date
+  dueDate       DateTime      @db.Date
+  description   String
+  status        InvoiceStatus @default(RECEIVED)
+  documentKey   String?
+  documentName  String?
+  documentType  String?
+  documentSize  Int?
+  documentHash  String?
+  /// Whoever entered it or last changed it. Someone else has to review it.
+  enteredById   String        @db.Uuid
+  reviewedById  String?       @db.Uuid
+  reviewedAt    DateTime?     @db.Timestamptz(3)
+  reviewComment String?
+  /// The employee's expense that settles it, when the status is MATCHED.
+  expenseId     String?       @unique @db.Uuid
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  vendor     Vendor     @relation(fields: [vendorId], references: [id], onDelete: Restrict)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  enteredBy  User       @relation("InvoiceEntry", fields: [enteredById], references: [id], onDelete: Restrict)
+  reviewedBy User?      @relation("InvoiceReview", fields: [reviewedById], references: [id], onDelete: Restrict)
+  expense    Expense?   @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  payment    Payment?
+
+  @@unique([vendorId, numberKey])
+  @@index([numberKey])
+  @@index([status, dueDate])
+  @@index([departmentId])
+  @@index([documentHash])
+}
+
+/// Created when an expense is approved or an invoice is verified, so each can be paid only once.
+model Payment {
+  id             String         @id @default(uuid()) @db.Uuid
+  number         Int            @unique @default(autoincrement())
+  expenseId      String?        @unique @db.Uuid
+  invoiceId      String?        @unique @db.Uuid
+  amount         Decimal        @db.Decimal(14, 2)
+  status         PaymentStatus  @default(READY)
+  authorizedById String?        @db.Uuid
+  authorizedAt   DateTime?      @db.Timestamptz(3)
+  recordedById   String?        @db.Uuid
+  recordedAt     DateTime?      @db.Timestamptz(3)
+  paidOn         DateTime?      @db.Date
+  method         PaymentMethod?
+  reference      String?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+
+  expense      Expense? @relation(fields: [expenseId], references: [id], onDelete: Restrict)
+  invoice      Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  authorizedBy User?    @relation("PaymentAuthorization", fields: [authorizedById], references: [id], onDelete: Restrict)
+  recordedBy   User?    @relation("PaymentRecord", fields: [recordedById], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([paidOn])
 }
 
 /// Append-only. A database trigger rejects updates and deletes.

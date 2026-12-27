@@ -1,6 +1,7 @@
 import { hash } from '@node-rs/argon2';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { getEnv } from '../src/config/env.js';
+import { normalize } from '../src/expenses/expense-checks.js';
 import { type Prisma, PrismaClient, type Role } from '../src/generated/prisma/client.js';
 
 // Fictional people for local demos. This password must never be used on a real system.
@@ -112,6 +113,12 @@ const categories = [
   'Other',
 ];
 
+const vendors = [
+  { name: 'Nimbus Cloud Hosting', email: 'billing@nimbus.example' },
+  { name: 'Blue Lotus Catering', email: 'accounts@bluelotus.example' },
+  { name: 'Shakti Office Supplies', email: 'sales@shakti.example' },
+];
+
 const rules: (Omit<Prisma.PolicyRuleCreateInput, 'category'> & { category?: string })[] = [
   { name: 'Receipts', type: 'RECEIPT_REQUIRED', effect: 'BLOCK', amount: '500' },
   { name: 'Late claims', type: 'MAX_AGE_DAYS', effect: 'FLAG', days: 60 },
@@ -163,6 +170,14 @@ try {
 
   for (const name of categories) {
     await prisma.expenseCategory.upsert({ where: { name }, create: { name }, update: {} });
+  }
+  for (const vendor of vendors) {
+    const nameKey = normalize(vendor.name);
+    await prisma.vendor.upsert({
+      where: { nameKey },
+      create: { ...vendor, nameKey },
+      update: {},
+    });
   }
   // Rules have no natural key, so they are only added to a database that has none.
   if ((await prisma.policyRule.count()) === 0) {
